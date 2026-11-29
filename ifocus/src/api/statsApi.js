@@ -1,5 +1,5 @@
 import api from './client'
-import { USE_MOCK } from './config'
+import { DEV_AUTH_BYPASS, USE_MOCK } from './config'
 import { loadDb, saveDb, delay } from './mock'
 
 const CORES = ['#2c4a22', '#6f9a5e', '#b07a35', '#567d91', '#a15c53', '#72834a']
@@ -83,8 +83,15 @@ export async function buscarEstatisticas(periodo) {
     const db = await loadDb()
     return criarEstatisticas(db, periodo)
   }
-  const { data } = await api.get('/estatisticas', { params: { periodo } })
-  return data
+  try {
+    const { data } = await api.get('/estatisticas', { params: { periodo } })
+    return data
+  } catch (erro) {
+    if (DEV_AUTH_BYPASS && erro.response?.status === 404) {
+      return { datas: [], materias: [], integracaoPendente: true }
+    }
+    throw erro
+  }
 }
 
 export async function registrarEstudo({ materiaId, segundos }) {

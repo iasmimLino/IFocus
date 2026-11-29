@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Alert,
   Image,
@@ -15,7 +15,6 @@ import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '../theme/colors'
 import { buscarPerfil } from '../api/profileApi'
-import { TutorialContext } from './TutorialGuide'
 import BrandSymbol from '../../assets/Mini logo — Foca.svg'
 
 const mascote = require('../../assets/Foca Acenando.png')
@@ -30,16 +29,14 @@ function identificarTurma(perfil) {
 
 const ITENS = [
   { label: 'Configurações', detalhe: 'Preferências', icone: 'settings-sharp', route: 'Configuracoes' },
-  { label: 'Tutorial', detalhe: 'Como usar', icone: 'help-circle', route: 'tutorial' },
-  { label: 'Suporte', detalhe: 'Fale conosco', icone: 'chatbox-outline', route: 'indisponivel' },
-  { label: 'Acessibilidade', detalhe: 'Leitura e cores', icone: 'accessibility-outline', route: 'indisponivel' },
-  { label: 'Histórico', detalhe: 'Ver análises', icone: 'time-outline', route: 'historico' },
+  { label: 'Tutorial', detalhe: 'Como usar', icone: 'book-outline', route: 'Tutorial' },
+  { label: 'Suporte', detalhe: 'Fale conosco', icone: 'headset-outline', route: 'Suporte' },
+  { label: 'Acessibilidade', detalhe: 'Leitura e cores', icone: 'accessibility-outline', route: 'Acessibilidade' },
 ]
 
 export default function SideMenu({ visible, onClose, navigation, onLogout }) {
   const [perfil, setPerfil] = useState(null)
   const [erroPerfil, setErroPerfil] = useState(false)
-  const tutorial = useContext(TutorialContext)
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const larguraPainel = Math.min(370, Math.max(280, width * 0.8))
@@ -62,18 +59,7 @@ export default function SideMenu({ visible, onClose, navigation, onLogout }) {
 
   function irPara(item) {
     onClose()
-    if (item.route === 'tutorial') {
-      if (tutorial?.iniciarTutorial) {
-        tutorial.iniciarTutorial()
-      } else {
-        navigation.navigate('MainTabs', {
-          screen: 'Painel',
-          iniciarTutorial: true,
-        })
-      }
-    } else if (item.route === 'historico') {
-      navigation.navigate('MainTabs', { screen: 'Análises' })
-    } else if (item.route === 'indisponivel') {
+    if (item.route === 'indisponivel') {
       Alert.alert(item.label, 'Esta seção ainda não está disponível.')
     } else {
       navigation.navigate(item.route)
@@ -97,7 +83,7 @@ export default function SideMenu({ visible, onClose, navigation, onLogout }) {
               <View style={styles.brandMark}>
                 <BrandSymbol width={22} height={22} />
               </View>
-              <Text style={styles.brandName}><Text style={styles.brandAccent}>i</Text>Focus</Text>
+              <Text style={styles.brandName}><Text style={styles.brandAccent}>iF</Text>ocus</Text>
             </View>
             <TouchableOpacity
               style={styles.closeButton}

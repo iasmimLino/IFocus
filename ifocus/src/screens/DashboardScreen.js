@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons'
 import { listarEventos } from '../api/eventsApi'
 import { buscarKanban } from '../api/kanbanApi'
 import Header from '../components/Header'
-import StudySuggestionModal from '../components/StudySuggestionModal'
 import { colors } from '../theme/colors'
 
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
@@ -45,7 +44,6 @@ export default function DashboardScreen({ navigation }) {
   const [resumo, setResumo] = useState(null)
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(true)
-  const [sugestaoAberta, setSugestaoAberta] = useState(false)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -200,13 +198,7 @@ export default function DashboardScreen({ navigation }) {
           )}
         </View>
 
-        <TouchableOpacity style={styles.suggest} onPress={() => setSugestaoAberta(true)} accessibilityRole="button">
-          <Ionicons name="sparkles-outline" size={17} color={VERDE} />
-          <Text style={styles.suggestText}>Sugerir horário de estudo</Text>
-          <Ionicons name="chevron-forward" size={16} color={VERDE} />
-        </TouchableOpacity>
       </ScrollView>
-      <StudySuggestionModal visible={sugestaoAberta} onClose={() => setSugestaoAberta(false)} />
     </View>
   )
 }
@@ -246,6 +238,4 @@ const styles = StyleSheet.create({
   chartEmptyText: { color: '#727A70', fontSize: 10, textAlign: 'center', marginTop: 8 },
   chartError: { color: '#A33B35', fontSize: 10, lineHeight: 15, textAlign: 'center' },
   retryText: { color: VERDE, fontSize: 10, fontWeight: '700' },
-  suggest: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 9, paddingHorizontal: 13, borderRadius: 14, backgroundColor: '#E4EED9' },
-  suggestText: { flex: 1, color: VERDE, fontSize: 11, fontWeight: '700' },
 })

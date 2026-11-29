@@ -9,7 +9,7 @@ import PomodoroScreen from '../screens/PomodoroScreen'
 import KanbanScreen from '../screens/KanbanScreen'
 import EstatisticasScreen from '../screens/EstatisticasScreen'
 import TutorialGuide, { ETAPAS_TUTORIAL, TutorialContext } from '../components/TutorialGuide'
-import TabBarArtwork from '../../TabBar.svg'
+import TabBarArtwork from '../../assets/TabBar.svg'
 
 const Tab = createBottomTabNavigator()
 const BAR_VIEWBOX_WIDTH = 424
@@ -29,7 +29,6 @@ function IFocusTabBar({ state, navigation }) {
   const deslocamentoX = (width - larguraArte) / 2
   const deslocamentoY = insets.bottom
   const telaAtual = state.routes[state.index]?.name
-  const itemAtivo = TAB_ITEMS.find((item) => item.route === telaAtual)
 
   function navegar(rota) {
     navigation.navigate(rota)
@@ -44,66 +43,46 @@ function IFocusTabBar({ state, navigation }) {
         pointerEvents="none"
       />
 
-      {telaAtual !== 'Painel' && (
-        <>
+      {TAB_ITEMS.map((item) => (
+        <View key={`icon-background-${item.route}`}>
           <View
             pointerEvents="none"
             style={{
               position: 'absolute',
-              left: deslocamentoX + 42 * escala,
-              top: deslocamentoY + 35 * escala,
-              width: 46 * escala,
-              height: 46 * escala,
-              borderRadius: 23 * escala,
+              left: deslocamentoX + (item.x - 13) * escala,
+              top: deslocamentoY + 45 * escala,
+              width: 26 * escala,
+              height: 26 * escala,
               backgroundColor: '#1C3E1A',
             }}
           />
+          {item.route === telaAtual && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: deslocamentoX + (item.x - 16) * escala,
+                top: deslocamentoY + 42 * escala,
+                width: 32 * escala,
+                height: 32 * escala,
+                borderRadius: 16 * escala,
+                backgroundColor: '#ACD095',
+              }}
+            />
+          )}
           <Ionicons
-            name="home-outline"
+            name={item.icon}
             size={18 * escala}
-            color="#fff"
+            color={item.route === telaAtual ? '#1C3E1A' : '#E4EFD8'}
             style={{
               position: 'absolute',
-              left: deslocamentoX + 65 * escala - 9 * escala,
-              top: deslocamentoY + 58 * escala - 9 * escala,
+              left: deslocamentoX + item.x * escala - 9 * escala,
+              top: deslocamentoY + 49 * escala,
             }}
             pointerEvents="none"
           />
-        </>
-      )}
-
-      {itemAtivo && itemAtivo.route !== 'Painel' && (
-        <>
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: deslocamentoX + (itemAtivo.x - 23) * escala,
-              top: deslocamentoY + 35 * escala,
-              width: 46 * escala,
-              height: 46 * escala,
-              borderRadius: 23 * escala,
-              backgroundColor: '#ACD095',
-              shadowColor: '#1C3F1E',
-              shadowOpacity: 0.18,
-              shadowRadius: 4,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-          />
-          <Ionicons
-            name={itemAtivo.icon}
-            size={18 * escala}
-            color="#1C3E1A"
-            style={{
-              position: 'absolute',
-              left: deslocamentoX + itemAtivo.x * escala - 9 * escala,
-              top: deslocamentoY + 58 * escala - 9 * escala,
-            }}
-            pointerEvents="none"
-          />
-        </>
-      )}
+        </View>
+      ))}
 
       {TAB_ITEMS.map((item) => (
         <Pressable
@@ -162,9 +141,10 @@ export default function MainTabs({ navigation: navegacaoRaiz, route }) {
   const navegacaoAbas = useRef(null)
   const insets = useSafeAreaInsets()
   const registrarNavegacao = useCallback((navigation) => { navegacaoAbas.current = navigation }, [])
-  const iniciarTutorial = useCallback(() => {
-    setEtapaTutorial(0)
-    navegacaoAbas.current?.navigate(ETAPAS_TUTORIAL[0].rota)
+  const iniciarTutorial = useCallback((indice = 0) => {
+    const etapa = Number.isInteger(indice) && indice >= 0 && indice < ETAPAS_TUTORIAL.length ? indice : 0
+    setEtapaTutorial(etapa)
+    navegacaoAbas.current?.navigate(ETAPAS_TUTORIAL[etapa].rota)
   }, [])
   const mudarEtapaTutorial = useCallback((indice) => {
     setEtapaTutorial(indice)
@@ -173,8 +153,9 @@ export default function MainTabs({ navigation: navegacaoRaiz, route }) {
   const contexto = useMemo(() => ({ iniciarTutorial, registrarNavegacao }), [iniciarTutorial, registrarNavegacao])
 
   useEffect(() => {
-    if (!route.params?.iniciarTutorial) return
-    iniciarTutorial()
+    const parametroTutorial = route.params?.iniciarTutorial
+    if (parametroTutorial == null || parametroTutorial === false) return
+    iniciarTutorial(parametroTutorial === true ? 0 : parametroTutorial)
     navegacaoRaiz.setParams({ iniciarTutorial: false })
   }, [iniciarTutorial, navegacaoRaiz, route.params?.iniciarTutorial])
 

@@ -55,11 +55,13 @@ export default function CronogramaScreen({ navigation, route }) {
   const [modalVisivel, setModalVisivel] = useState(false)
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
+  const [tipoEvento, setTipoEvento] = useState('Atividade')
   const [categoriaForm, setCategoriaForm] = useState('Pessoal')
   const [materiaId, setMateriaId] = useState('')
   const [dataForm, setDataForm] = useState(dataISO(new Date()))
-  const [inicio, setInicio] = useState('19:00')
-  const [fim, setFim] = useState('20:00')
+  const [inicio, setInicio] = useState('')
+  const [fim, setFim] = useState('')
+  const [duracaoMinutos, setDuracaoMinutos] = useState('')
   const [notificar, setNotificar] = useState(true)
   const salvandoRef = useRef(false)
 
@@ -105,11 +107,13 @@ export default function CronogramaScreen({ navigation, route }) {
   function abrirModal() {
     setNome('')
     setDescricao('')
+    setTipoEvento('Atividade')
     setCategoriaForm('Pessoal')
     setMateriaId('')
     setDataForm(chaveData)
-    setInicio('19:00')
-    setFim('20:00')
+    setInicio('')
+    setFim('')
+    setDuracaoMinutos('')
     setNotificar(true)
     setModalVisivel(true)
   }
@@ -145,27 +149,31 @@ export default function CronogramaScreen({ navigation, route }) {
     return dataVerificada.getFullYear() === ano && dataVerificada.getMonth() === mes - 1 && dataVerificada.getDate() === dia
   }
 
+  const horariosValidos = (!inicio && !fim)
+    || (horaValida(inicio) && horaValida(fim) && fim > inicio)
+  const duracaoValida = !duracaoMinutos || (/^\d+$/.test(duracaoMinutos) && Number(duracaoMinutos) > 0)
   const formularioValido = Boolean(nome.trim())
     && dataValida(dataForm)
-    && horaValida(inicio)
-    && horaValida(fim)
-    && fim > inicio
+    && horariosValidos
+    && duracaoValida
 
   async function handleCriar() {
     if (salvandoRef.current) return
     if (!formularioValido) {
-      Alert.alert('Confira os dados', 'Informe o nome, uma data válida (AAAA-MM-DD) e horários válidos (HH:MM).')
+      Alert.alert('Confira os dados', 'Informe o nome, a data e horários válidos. A duração deve ser um número de minutos maior que zero.')
       return
     }
     const compromisso = {
       categoria: categoriaForm,
+      tipo: tipoEvento,
       titulo: nome.trim(),
       descricao: descricao.trim(),
       materiaId: materiaId || null,
+      duracaoMinutos: duracaoMinutos ? Number(duracaoMinutos) : null,
       notificar,
       data: dataForm,
-      inicio,
-      fim,
+      inicio: inicio || null,
+      fim: fim || null,
     }
     try {
       salvandoRef.current = true
@@ -256,7 +264,9 @@ export default function CronogramaScreen({ navigation, route }) {
 
   function renderEvento(evento) {
     const corCategoria = evento.categoria === 'Escola' ? '#7CAB63' : '#1C3F1E'
-    const categoriaExibida = evento.origem === 'kanban' ? `Kanban · ${evento.statusKanban}` : evento.categoria
+    const categoriaExibida = evento.origem === 'kanban'
+      ? `Kanban · ${evento.statusKanban}`
+      : [evento.tipo, evento.categoria].filter(Boolean).join(' · ')
     const materia = materias.find((item) => String(item.id ?? item.materiaId) === String(evento.materiaId))
     return (
       <View style={[styles.eventRow, { borderLeftColor: corCategoria }]} key={evento.id}>
@@ -401,82 +411,143 @@ export default function CronogramaScreen({ navigation, route }) {
           )}
         </View>
       </ScrollView>
-      <Modal visible={modalVisivel} animationType="slide" transparent onRequestClose={fecharModal}>
-        <View style={styles.modalOverlay}>
+      <Modal visible={modalVisivel} animationType="slide" onRequestClose={fecharModal}>
+        <View style={styles.formScreen}>
           <KeyboardAvoidingView style={styles.modalKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modalCard}>
+            <Header
+              navigation={navigation}
+              showBack
+              title="Adicionar ao Cronograma"
+              compact
+              backgroundColor="#F4F8EB"
+              onBackPress={fecharModal}
+            />
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalContent}>
-            <Text style={styles.modalTitle}>Adicionar compromisso</Text>
+              <Text style={styles.formSubtitle}>O evento também será adicionado ao Kanban.</Text>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Nome do Compromisso"
-              placeholderTextColor={colors.muted}
-              value={nome}
-              onChangeText={setNome}
-            />
-
-            <DatePickerField value={dataForm} onChange={setDataForm} />
-            <View style={styles.timeRow}>
-              <TextInput style={[styles.input, styles.timeInput]} placeholder="Início (HH:MM)" placeholderTextColor={colors.muted} value={inicio} onChangeText={setInicio} />
-              <TextInput style={[styles.input, styles.timeInput]} placeholder="Fim (HH:MM)" placeholderTextColor={colors.muted} value={fim} onChangeText={setFim} />
-            </View>
-
-            <TextInput
-              style={[styles.input, styles.inputArea]}
-              placeholder="Descrição"
-              placeholderTextColor={colors.muted}
-              value={descricao}
-              onChangeText={setDescricao}
-              multiline
-              numberOfLines={4}
-            />
-
-            <Text style={styles.escolherLabel}>Tipo de compromisso</Text>
-            <View style={styles.categoriaOpcoes}>
-              {CATEGORIAS_FORM.map((c) => (
-                <TouchableOpacity
-                  key={c}
-                  style={[styles.categoriaOpcao, categoriaForm === c && styles.categoriaOpcaoAtiva]}
-                  onPress={() => setCategoriaForm(c)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: categoriaForm === c }}
-                >
-                  <Text style={[styles.categoriaOpcaoText, categoriaForm === c && styles.categoriaOpcaoTextAtiva]}>{c}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <MateriaPicker
-              materias={materias}
-              onMateriasChange={setMaterias}
-              selectedId={materiaId}
-              onSelect={setMateriaId}
-            />
-
-            <View style={styles.notificarRow}>
-              <Text style={styles.escolherLabel}>Me Notificar</Text>
-              <Switch
-                value={notificar}
-                onValueChange={setNotificar}
-                trackColor={{ false: colors.light2, true: colors.mid }}
-                thumbColor={colors.white}
+              <Text style={styles.formLabel}>Nome do evento</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ex: Estudar para a prova"
+                placeholderTextColor={colors.muted}
+                value={nome}
+                onChangeText={setNome}
+                maxLength={160}
               />
-            </View>
 
-            <TouchableOpacity
-              style={[styles.criarBtn, !formularioValido && styles.criarBtnDisabled]}
-              onPress={handleCriar}
-              disabled={salvando || !formularioValido}
-            >
-              <Text style={styles.criarBtnText}>{salvando ? 'Salvando...' : 'Salvar compromisso'}</Text>
-            </TouchableOpacity>
+              <Text style={styles.formLabel}>Tipo</Text>
+              <View style={styles.categoriaOpcoes}>
+                {['Atividade', 'Prova', 'Trabalho'].map((tipo) => (
+                  <TouchableOpacity
+                    key={tipo}
+                    style={[styles.categoriaOpcao, tipoEvento === tipo && styles.categoriaOpcaoAtiva]}
+                    onPress={() => setTipoEvento(tipo)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: tipoEvento === tipo }}
+                  >
+                    <Text style={[styles.categoriaOpcaoText, tipoEvento === tipo && styles.categoriaOpcaoTextAtiva]}>{tipo}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
-            <TouchableOpacity style={styles.cancelarBtn} onPress={fecharModal}>
-              <Text style={styles.cancelarBtnText}>Cancelar</Text>
-            </TouchableOpacity>
+              <Text style={styles.formLabel}>Categoria</Text>
+              <View style={styles.categoriaOpcoes}>
+                {CATEGORIAS_FORM.map((categoria) => (
+                  <TouchableOpacity
+                    key={categoria}
+                    style={[styles.categoriaOpcao, categoriaForm === categoria && styles.categoriaOpcaoAtiva]}
+                    onPress={() => setCategoriaForm(categoria)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: categoriaForm === categoria }}
+                  >
+                    <Ionicons
+                      name="ellipse"
+                      size={7}
+                      color={categoriaForm === categoria ? '#ACD095' : colors.dark}
+                    />
+                    <Text style={[styles.categoriaOpcaoText, categoriaForm === categoria && styles.categoriaOpcaoTextAtiva]}>{categoria}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.formLabel}>Data</Text>
+              <DatePickerField value={dataForm} onChange={setDataForm} compact />
+
+              <Text style={styles.formLabel}>Horário (opcional)</Text>
+              <View style={styles.timeRow}>
+                <TextInput
+                  style={[styles.input, styles.timeInput]}
+                  placeholder="Início · HH:MM"
+                  placeholderTextColor={colors.muted}
+                  value={inicio}
+                  onChangeText={setInicio}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                />
+                <TextInput
+                  style={[styles.input, styles.timeInput]}
+                  placeholder="Fim · HH:MM"
+                  placeholderTextColor={colors.muted}
+                  value={fim}
+                  onChangeText={setFim}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                />
+              </View>
+
+              <Text style={styles.formLabel}>Descrição (opcional)</Text>
+              <TextInput
+                style={[styles.input, styles.inputArea]}
+                placeholder="Adicione detalhes para lembrar"
+                placeholderTextColor={colors.muted}
+                value={descricao}
+                onChangeText={setDescricao}
+                multiline
+                numberOfLines={3}
+                maxLength={2000}
+              />
+
+              <MateriaPicker
+                materias={materias}
+                onMateriasChange={setMaterias}
+                selectedId={materiaId}
+                onSelect={setMateriaId}
+                compact
+              />
+
+              <Text style={styles.formLabel}>Duração estimada em minutos (opcional)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ex: 45"
+                placeholderTextColor={colors.muted}
+                value={duracaoMinutos}
+                onChangeText={setDuracaoMinutos}
+                keyboardType="number-pad"
+              />
+
+              <View style={styles.notificarRow}>
+                <View>
+                  <Text style={styles.escolherLabel}>Lembrete</Text>
+                  <Text style={styles.reminderHint}>Manter lembrete ativado para este evento</Text>
+                </View>
+                <Switch
+                  value={notificar}
+                  onValueChange={setNotificar}
+                  trackColor={{ false: colors.light2, true: colors.mid }}
+                  thumbColor={colors.white}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.criarBtn, (!formularioValido || salvando) && styles.criarBtnDisabled]}
+                onPress={handleCriar}
+                disabled={salvando || !formularioValido}
+                accessibilityRole="button"
+              >
+                <Ionicons name="add-circle-outline" size={16} color={colors.white} />
+                <Text style={styles.criarBtnText}>{salvando ? 'Adicionando...' : 'Adicionar evento'}</Text>
+              </TouchableOpacity>
             </ScrollView>
-          </View>
           </KeyboardAvoidingView>
         </View>
       </Modal>
@@ -538,25 +609,24 @@ const styles = StyleSheet.create({
   eventTimeRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
   eventTime: { fontSize: 8, color: colors.text },
   eventAction: { width: 24, height: 30, alignItems: 'center', justifyContent: 'center', marginLeft: 5 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
-  modalKeyboard: { width: '100%' },
-  modalCard: { maxHeight: '92%', backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 22, paddingTop: 22 },
-  modalContent: { paddingBottom: 32 },
-  modalTitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginBottom: 18 },
-  input: { backgroundColor: colors.light2, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14, color: colors.text },
-  inputArea: { minHeight: 90, textAlignVertical: 'top' },
-  timeRow: { flexDirection: 'row', gap: 8 },
+  formScreen: { flex: 1, backgroundColor: '#F4F8EB' },
+  modalKeyboard: { flex: 1 },
+  modalContent: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 24 },
+  formSubtitle: { color: '#596653', fontSize: 9, textAlign: 'center', marginBottom: 10 },
+  formLabel: { color: '#273027', fontSize: 9, fontWeight: '600', marginBottom: 3 },
+  input: { minHeight: 36, backgroundColor: '#fff', borderWidth: 1, borderColor: '#D5E4C8', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 7, color: colors.text, fontSize: 10 },
+  inputArea: { minHeight: 58, textAlignVertical: 'top' },
+  timeRow: { flexDirection: 'row', gap: 7 },
   timeInput: { flex: 1 },
-  escolherLabel: { color: colors.text, fontWeight: '600' },
-  categoriaOpcoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  categoriaOpcao: { borderWidth: 1, borderColor: colors.dark2, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
+  escolherLabel: { color: colors.text, fontSize: 10, fontWeight: '600' },
+  categoriaOpcoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 7 },
+  categoriaOpcao: { minHeight: 25, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#E1EBD8', borderRadius: 8, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: '#fff' },
   categoriaOpcaoAtiva: { backgroundColor: colors.dark2 },
-  categoriaOpcaoText: { color: colors.dark2, fontSize: 13 },
+  categoriaOpcaoText: { color: colors.dark2, fontSize: 9 },
   categoriaOpcaoTextAtiva: { color: '#fff' },
-  notificarRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 24 },
-  criarBtn: { backgroundColor: colors.dark2, borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginBottom: 10 },
+  notificarRow: { minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 1, marginBottom: 8, paddingHorizontal: 10, borderRadius: 9, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E1EBD8' },
+  reminderHint: { color: colors.muted, fontSize: 8 },
+  criarBtn: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.dark2, borderRadius: 9, marginBottom: 8 },
   criarBtnDisabled: { backgroundColor: colors.mid, opacity: 0.65 },
-  criarBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  cancelarBtn: { alignItems: 'center', paddingVertical: 4 },
-  cancelarBtnText: { color: colors.muted, fontSize: 13 },
+  criarBtnText: { color: '#fff', fontWeight: '700', fontSize: 10 },
 })

@@ -6,15 +6,17 @@ import { NavigationContainer } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import RootNavigator from './src/navigation/RootNavigator'
+import { DEV_AUTH_BYPASS } from './src/api/config'
 import { colors } from './src/theme/colors'
 
 export default function App() {
-  const [pronto, setPronto] = useState(false)
-  const [rotaInicial, setRotaInicial] = useState('Login')
+  const [pronto, setPronto] = useState(DEV_AUTH_BYPASS)
+  const [rotaInicial, setRotaInicial] = useState(DEV_AUTH_BYPASS ? 'MainTabs' : 'Login')
 
-  // Verifica se já existe um login salvo (token) para pular a tela de
-  // Login ao reabrir o app — ver src/api/authApi.js (login/logout).
   useEffect(() => {
+    if (DEV_AUTH_BYPASS) return
+
+    // Fora do bypass de desenvolvimento, mantém o fluxo original baseado no token salvo.
     AsyncStorage.getItem('token').then((token) => {
       setRotaInicial(token ? 'MainTabs' : 'Login')
       setPronto(true)

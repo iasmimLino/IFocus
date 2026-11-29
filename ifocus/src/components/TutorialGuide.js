@@ -11,7 +11,7 @@ export const ETAPAS_TUTORIAL = [
   {
     rota: 'Painel',
     titulo: 'Dashboard',
-    texto: 'Acompanhe atividades e trabalhos próximos, ativos ou concluídos. Em “Sugerir horário”, organize um período de estudo com base nos dados disponíveis.',
+    texto: 'Acompanhe atividades e trabalhos próximos, ativos ou concluídos no resumo semanal.',
     destaque: 'resumo',
   },
   {
@@ -29,7 +29,7 @@ export const ETAPAS_TUTORIAL = [
   {
     rota: 'Tarefas',
     titulo: 'Kanban',
-    texto: 'Organize eventos por etapa. A seta para a direita avança a tarefa; a seta para a esquerda retorna para a etapa anterior.',
+    texto: 'Organize tarefas por etapa. Abra as ações de um item para movê-lo ou use a caixa de seleção para alternar sua conclusão.',
     destaque: 'kanban',
   },
   {

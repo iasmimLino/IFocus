@@ -1,6 +1,18 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import api from './client'
-import { USE_MOCK } from './config'
+import { DEV_AUTH_BYPASS, USE_MOCK } from './config'
 import { loadDb, saveDb, delay } from './mock'
+
+const LOCAL_PREFS_KEY = 'ifocus:notification-preferences:dev'
+
+function endpointAusenteNoDesenvolvimento(erro) {
+  return DEV_AUTH_BYPASS && erro?.response?.status === 404
+}
+
+async function lerPreferenciasLocais() {
+  const armazenadas = await AsyncStorage.getItem(LOCAL_PREFS_KEY)
+  return armazenadas ? JSON.parse(armazenadas) : {}
+}
 
 /**
  * Spring: NotificacaoController
@@ -13,8 +25,13 @@ export async function listarNotificacoes() {
     const db = await loadDb()
     return db.notificacoes
   }
-  const { data } = await api.get('/notificacoes')
-  return data
+  try {
+    const { data } = await api.get('/notificacoes')
+    return data
+  } catch (erro) {
+    if (endpointAusenteNoDesenvolvimento(erro)) return []
+    throw erro
+  }
 }
 
 export async function salvarPreferencias(prefs) {
@@ -25,8 +42,16 @@ export async function salvarPreferencias(prefs) {
     await saveDb(db)
     return db.preferenciasNotificacao
   }
-  const { data } = await api.put('/notificacoes/config', prefs)
-  return data
+  try {
+    const { data } = await api.put('/notificacoes/config', prefs)
+    return data
+  } catch (erro) {
+    if (!endpointAusenteNoDesenvolvimento(erro)) throw erro
+    const preferencias = { ...prefs }
+    delete preferencias.localOnly
+    await AsyncStorage.setItem(LOCAL_PREFS_KEY, JSON.stringify(preferencias))
+    return { ...preferencias, localOnly: true }
+  }
 }
 
 export async function buscarPreferencias() {
@@ -35,6 +60,11 @@ export async function buscarPreferencias() {
     const db = await loadDb()
     return db.preferenciasNotificacao
   }
-  const { data } = await api.get('/notificacoes/config')
-  return data
+  try {
+    const { data } = await api.get('/notificacoes/config')
+    return data
+  } catch (erro) {
+    if (!endpointAusenteNoDesenvolvimento(erro)) throw erro
+    return { ...(await lerPreferenciasLocais()), localOnly: true }
+  }
 }

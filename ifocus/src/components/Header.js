@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '../theme/colors'
 import SideMenu from './SideMenu'
 import { logout } from '../api/authApi'
+import { DEV_AUTH_BYPASS } from '../api/config'
 
 // Sobe a cadeia de navegadores aninhados (Tab -> Stack) até achar o
 // navigator raiz, que é quem realmente controla a tela "Login"/"MainTabs".
@@ -20,6 +21,11 @@ export default function Header({
   showBack,
   title,
   onBellPress,
+  onRightActionPress,
+  rightIcon = 'notifications-outline',
+  rightAccessibilityLabel = 'Notificações',
+  showRightAction = true,
+  showRightPlaceholder = true,
   onBackPress,
   compact = false,
   backgroundColor = colors.bg,
@@ -36,7 +42,7 @@ export default function Header({
         style: 'destructive',
         onPress: async () => {
           await logout()
-          rootNavigation.reset({ index: 0, routes: [{ name: 'Login' }] })
+          rootNavigation.reset({ index: 0, routes: [{ name: DEV_AUTH_BYPASS ? 'MainTabs' : 'Login' }] })
         },
       },
     ])
@@ -70,16 +76,27 @@ export default function Header({
           <Ionicons name="menu" size={compact ? 20 : 26} color={colors.dark} />
         </TouchableOpacity>
       )}
-      {title ? <Text style={compact ? styles.compactTitle : undefined} numberOfLines={1}>{title}</Text> : <View style={compact ? styles.titleSpacer : undefined} />}
-      <TouchableOpacity
-        style={compact ? styles.compactButton : undefined}
-        onPress={onBellPress || (() => rootNavigation.navigate('Notificacoes'))}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="Notificações"
-      >
-        <Ionicons name="notifications-outline" size={compact ? 18 : 24} color={colors.dark} />
-      </TouchableOpacity>
+      {title ? (
+        <Text
+          style={compact
+            ? !showRightAction && !showRightPlaceholder ? styles.compactTitleWithoutAction : styles.compactTitle
+            : undefined}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
+      ) : <View style={compact ? styles.titleSpacer : undefined} />}
+      {showRightAction ? (
+        <TouchableOpacity
+          style={compact ? styles.compactButton : undefined}
+          onPress={onRightActionPress || onBellPress || (() => rootNavigation.navigate('Notificacoes'))}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={rightAccessibilityLabel}
+        >
+          <Ionicons name={rightIcon} size={compact ? 18 : 24} color={colors.dark} />
+        </TouchableOpacity>
+      ) : compact && showRightPlaceholder ? <View style={styles.compactButton} /> : <View />}
 
       <SideMenu
         visible={menuAberto}
@@ -105,4 +122,5 @@ const styles = StyleSheet.create({
   compactButton: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', elevation: 1 },
   titleSpacer: { flex: 1 },
   compactTitle: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', marginHorizontal: 8 },
+  compactTitleWithoutAction: { flex: 1, textAlign: 'left', fontSize: 12, fontWeight: '700', marginLeft: 8 },
 })

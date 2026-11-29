@@ -46,6 +46,8 @@ public class EventoService {
   }
 
   private void copiarCamposDoCronograma(EventoDTO dto, Evento entidade) {
+    entidade.setTipo(dto.getTipo());
+    entidade.setDuracaoMinutos(dto.getDuracaoMinutos());
     entidade.setCategoria(dto.getCategoria());
     entidade.setDescricao(dto.getDescricao());
     entidade.setMateriaId(dto.getMateriaId());

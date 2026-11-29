@@ -9,6 +9,9 @@ import InformacoesPerfilScreen from '../screens/InformacoesPerfilScreen'
 import NotificacoesScreen from '../screens/NotificacoesScreen'
 import ConfigNotificacoesScreen from '../screens/ConfigNotificacoesScreen'
 import ConfiguracoesScreen from '../screens/ConfiguracoesScreen'
+import AcessibilidadeScreen from '../screens/AcessibilidadeScreen'
+import TutorialScreen from '../screens/TutorialScreen'
+import SuporteScreen from '../screens/SuporteScreen'
 
 const Stack = createNativeStackNavigator()
 
@@ -22,8 +25,8 @@ const Stack = createNativeStackNavigator()
  *   3. adicione <Stack.Screen name="NovaTela" component={NovaTela} />
  *   4. navegue até ela de qualquer lugar com: navigation.navigate('NovaTela')
  *
- * initialRouteName vem do App.js (login salvo -> começa em "MainTabs";
- * sem login salvo -> começa em "Login").
+ * initialRouteName vem do App.js (bypass de desenvolvimento ou login salvo
+ * -> começa em "MainTabs"; sem login salvo -> começa em "Login").
  * ======================================================================
  */
 export default function RootNavigator({ initialRouteName }) {
@@ -38,6 +41,9 @@ export default function RootNavigator({ initialRouteName }) {
       <Stack.Screen name="InformacoesPerfil" component={InformacoesPerfilScreen} />
       <Stack.Screen name="Notificacoes" component={NotificacoesScreen} />
       <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} />
+      <Stack.Screen name="Acessibilidade" component={AcessibilidadeScreen} />
+      <Stack.Screen name="Tutorial" component={TutorialScreen} />
+      <Stack.Screen name="Suporte" component={SuporteScreen} />
       <Stack.Screen name="ConfigNotificacoes" component={ConfigNotificacoesScreen} />
     </Stack.Navigator>
   )

@@ -15,7 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { login, loginAdmin } from '../api/authApi'
-import Brand from '../../Brand.svg'
+import Brand from '../../assets/Brand.svg'
 
 const mascote = require('../../assets/Foca Acenando.png')
 

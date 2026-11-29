@@ -12,7 +12,7 @@ function dataDoValor(valor) {
   return new Date(ano, mes - 1, dia)
 }
 
-export default function DatePickerField({ value, onChange }) {
+export default function DatePickerField({ value, onChange, compact = false }) {
   const [visivel, setVisivel] = useState(false)
   const [temporaria, setTemporaria] = useState(() => dataDoValor(value))
 
@@ -28,9 +28,9 @@ export default function DatePickerField({ value, onChange }) {
 
   return (
     <>
-      <TouchableOpacity style={styles.field} onPress={abrir} accessibilityRole="button" accessibilityLabel="Selecionar data">
-        <Text style={styles.fieldText}>{dataDoValor(value).toLocaleDateString('pt-BR')}</Text>
-        <Text style={styles.fieldHint}>Data</Text>
+      <TouchableOpacity style={[styles.field, compact && styles.compactField]} onPress={abrir} accessibilityRole="button" accessibilityLabel="Selecionar data">
+        <Text style={[styles.fieldText, compact && styles.compactText]}>{dataDoValor(value).toLocaleDateString('pt-BR')}</Text>
+        <Text style={[styles.fieldHint, compact && styles.compactText]}>Data</Text>
       </TouchableOpacity>
       {visivel && Platform.OS === 'android' && (
         <DateTimePicker value={temporaria} mode="date" display="default" onChange={handleAndroidChange} />
@@ -56,6 +56,8 @@ const styles = StyleSheet.create({
   field: { backgroundColor: colors.light2, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fieldText: { color: colors.text, fontSize: 14 },
   fieldHint: { color: colors.muted, fontSize: 12 },
+  compactField: { minHeight: 34, paddingHorizontal: 9, paddingVertical: 6, marginBottom: 7, borderRadius: 8 },
+  compactText: { fontSize: 9 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 20 },
   pickerCard: { backgroundColor: colors.bg, borderRadius: 10, padding: 16 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 22, paddingTop: 8 },

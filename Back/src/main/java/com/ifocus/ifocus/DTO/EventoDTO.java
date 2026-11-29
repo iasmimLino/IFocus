@@ -11,6 +11,8 @@ public class EventoDTO implements Serializable {
     private Date data;
     private Boolean prioridade;
     private String nome;
+    private String tipo;
+    private Long duracaoMinutos;
     private String categoria;
     private String descricao;
     private Long materiaId;
@@ -28,6 +30,8 @@ public class EventoDTO implements Serializable {
         this.data = entity.getData();
         this.prioridade = entity.getPrioridade();
         this.nome = entity.getNome();
+        this.tipo = entity.getTipo();
+        this.duracaoMinutos = entity.getDuracaoMinutos();
         this.categoria = entity.getCategoria();
         this.descricao = entity.getDescricao();
         this.materiaId = entity.getMateriaId();
@@ -52,6 +56,12 @@ public class EventoDTO implements Serializable {
 
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
+
+    public String getTipo() { return tipo; }
+    public void setTipo(String tipo) { this.tipo = tipo; }
+
+    public Long getDuracaoMinutos() { return duracaoMinutos; }
+    public void setDuracaoMinutos(Long duracaoMinutos) { this.duracaoMinutos = duracaoMinutos; }
 
     public String getCategoria() { return categoria; }
     public void setCategoria(String categoria) { this.categoria = categoria; }

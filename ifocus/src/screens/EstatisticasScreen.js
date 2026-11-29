@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import Svg, { Defs, Path, Pattern, Polyline, Rect } from 'react-native-svg'
 import { buscarEstatisticas } from '../api/statsApi'
 import Header from '../components/Header'
@@ -154,6 +155,20 @@ export default function EstatisticasScreen({ navigation }) {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
+        {!carregando && !erro && dados?.integracaoPendente && (
+          <View style={styles.integrationNotice}>
+            <View style={styles.integrationIcon}>
+              <Ionicons name="bar-chart-outline" size={18} color={VERDE} />
+            </View>
+            <View style={styles.integrationCopy}>
+              <Text style={styles.integrationTitle}>Estatísticas em integração</Text>
+              <Text style={styles.integrationText}>
+                O backend ainda não oferece este resumo. Nenhuma métrica foi estimada; os dados reais aparecerão aqui quando a integração estiver disponível.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {carregando ? (
           <View style={styles.stateCard}>
@@ -331,6 +346,11 @@ const styles = StyleSheet.create({
   axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
   axisLabel: { color: colors.muted, fontSize: 7 },
   stateCard: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E1EBD8', borderRadius: 15 },
+  integrationNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, padding: 11, marginBottom: 9, borderRadius: 13, backgroundColor: '#E4EED9' },
+  integrationIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#fff' },
+  integrationCopy: { flex: 1 },
+  integrationTitle: { color: VERDE, fontSize: 10, fontWeight: '700' },
+  integrationText: { color: '#596653', fontSize: 9, lineHeight: 13, marginTop: 2 },
   stateText: { color: '#727A70', fontSize: 10 },
   errorText: { color: '#A33B35', fontSize: 10, lineHeight: 15, textAlign: 'center' },
   retryText: { color: VERDE, fontSize: 10, fontWeight: '700' },

@@ -37,6 +37,10 @@ public class Evento implements Serializable{ // serializa a classe oara import r
   @Column(nullable = false)
   private String nome;
 
+  private String tipo;
+
+  private Long duracaoMinutos;
+
   private String categoria;
 
   @Column(length = 2000)

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { criarMateria } from '../api/materiasApi'
 import { colors } from '../theme/colors'
 
-export default function MateriaPicker({ materias = [], onMateriasChange, selectedId = '', onSelect, disabled = false }) {
+export default function MateriaPicker({ materias = [], onMateriasChange, selectedId = '', onSelect, disabled = false, compact = false }) {
   const [aberto, setAberto] = useState(false)
   const [adicionando, setAdicionando] = useState(false)
   const [nome, setNome] = useState('')
@@ -36,30 +36,30 @@ export default function MateriaPicker({ materias = [], onMateriasChange, selecte
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.label}>Matéria</Text>
+    <View style={[styles.container, compact && styles.compactContainer]}>
+      <View style={[styles.header, compact && styles.compactHeader]}>
+        <Text style={[styles.label, compact && styles.compactLabel]}>Matéria</Text>
         <TouchableOpacity
-          style={styles.selectButton}
+          style={[styles.selectButton, compact && styles.compactSelectButton]}
           onPress={() => setAberto((valor) => !valor)}
           disabled={disabled}
           accessibilityRole="button"
         >
-          <Text style={styles.selectText} numberOfLines={1}>{selecionada?.nome ?? 'Selecionar'}</Text>
-          <Ionicons name={aberto ? 'chevron-up' : 'chevron-down'} size={16} color={colors.white} />
+          <Text style={[styles.selectText, compact && styles.compactSelectText]} numberOfLines={1}>{selecionada?.nome ?? 'Selecionar'}</Text>
+          <Ionicons name={aberto ? 'chevron-up' : 'chevron-down'} size={compact ? 12 : 16} color={colors.white} />
         </TouchableOpacity>
       </View>
 
       {aberto && !disabled && (
-        <View style={styles.options}>
+        <View style={[styles.options, compact && styles.compactOptions]}>
           <TouchableOpacity style={styles.option} onPress={() => { onSelect(''); setAberto(false) }}>
-            <Text style={styles.optionText}>Sem matéria</Text>
+            <Text style={[styles.optionText, compact && styles.compactOptionText]}>Sem matéria</Text>
           </TouchableOpacity>
           {materias.map((materia) => {
             const id = String(materia.id ?? materia.materiaId)
             return (
               <TouchableOpacity key={id} style={styles.option} onPress={() => { onSelect(id); setAberto(false) }}>
-                <Text style={[styles.optionText, String(selectedId) === id && styles.selectedText]}>{materia.nome}</Text>
+                <Text style={[styles.optionText, compact && styles.compactOptionText, String(selectedId) === id && styles.selectedText]}>{materia.nome}</Text>
               </TouchableOpacity>
             )
           })}
@@ -67,9 +67,9 @@ export default function MateriaPicker({ materias = [], onMateriasChange, selecte
       )}
 
       {!disabled && (
-        <TouchableOpacity style={styles.addButton} onPress={() => { setAdicionando((valor) => !valor); setErro('') }}>
-          <Ionicons name="add" size={16} color={colors.dark2} />
-          <Text style={styles.addText}>Adicionar matéria</Text>
+        <TouchableOpacity style={[styles.addButton, compact && styles.compactAddButton]} onPress={() => { setAdicionando((valor) => !valor); setErro('') }}>
+          <Ionicons name="add" size={compact ? 13 : 16} color={colors.dark2} />
+          <Text style={[styles.addText, compact && styles.compactAddText]}>Adicionar matéria</Text>
         </TouchableOpacity>
       )}
 
@@ -97,16 +97,25 @@ export default function MateriaPicker({ materias = [], onMateriasChange, selecte
 
 const styles = StyleSheet.create({
   container: { marginBottom: 14 },
+  compactContainer: { marginBottom: 6 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  compactHeader: { marginBottom: 3 },
   label: { color: colors.text, fontWeight: '600' },
+  compactLabel: { fontSize: 9 },
   selectButton: { minWidth: 120, maxWidth: '68%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: colors.dark2, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
+  compactSelectButton: { minWidth: 96, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7 },
   selectText: { color: colors.white, fontWeight: '600', flexShrink: 1 },
+  compactSelectText: { fontSize: 9 },
   options: { maxHeight: 144, borderWidth: 1, borderColor: '#d4ddcc', borderRadius: 8, backgroundColor: '#fff', marginBottom: 6 },
+  compactOptions: { maxHeight: 100 },
   option: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#d4ddcc' },
   optionText: { color: colors.text, fontSize: 13 },
+  compactOptionText: { fontSize: 10 },
   selectedText: { fontWeight: '700', color: colors.dark2 },
   addButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
+  compactAddButton: { minHeight: 22 },
   addText: { color: colors.dark2, fontSize: 12, fontWeight: '600' },
+  compactAddText: { fontSize: 9 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, minHeight: 40, borderWidth: 1, borderColor: '#d4ddcc', borderRadius: 7, paddingHorizontal: 10, color: colors.text, backgroundColor: '#fff' },
   saveButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: colors.dark2 },

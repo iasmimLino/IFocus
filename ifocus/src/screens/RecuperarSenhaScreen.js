@@ -14,7 +14,7 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Brand from '../../Brand.svg'
+import Brand from '../../assets/Brand.svg'
 
 const mascote = require('../../assets/Foca Confusa.png')
 

@@ -3,6 +3,15 @@ import api from './client'
 import { USE_MOCK } from './config'
 import { loadDb, saveDb, delay } from './mock'
 
+function mensagemErroApi(error, fallback) {
+  const mensagemServidor = error.response?.data?.detail || error.response?.data?.message
+  if (mensagemServidor) return mensagemServidor
+  if (error.request) {
+    return 'Não foi possível conectar ao servidor. Verifique se o backend está ativo e se o endereço da API está correto.'
+  }
+  return error.message || fallback
+}
+
 /**
  * Spring: AuthController
  *   POST /api/auth/login    -> { token, user }
@@ -35,8 +44,7 @@ export async function login(emailOuCpf, senha) {
     await AsyncStorage.setItem('authRole', 'STUDENT')
     return data
   } catch (error) {
-    const mensagemErro = error.response?.data?.detail || error.response?.data?.message || 'E-mail/CPF ou senha incorretos.'
-    throw new Error(mensagemErro)
+    throw new Error(mensagemErroApi(error, 'E-mail/CPF ou senha incorretos.'))
   }
 }
 
@@ -51,8 +59,7 @@ export async function loginAdmin(login, senha) {
     await AsyncStorage.setItem('authRole', 'ADMIN')
     return data
   } catch (error) {
-    const mensagemErro = error.response?.data?.detail || error.response?.data?.message
-    throw new Error(mensagemErro || 'Login ou senha de administrador incorretos.')
+    throw new Error(mensagemErroApi(error, 'Login ou senha de administrador incorretos.'))
   }
 }
 
@@ -90,8 +97,7 @@ export async function register({ nomeCompleto, email, senha, cpf = '', pais = 'B
     if (error.response?.status === 409 || codigo === 'EMAIL_ALREADY_EXISTS' || /e-?mail.*(cadastrad|exist)|already exists|duplicate/i.test(mensagemServidor)) {
       throw new Error('Este e-mail já está cadastrado.')
     }
-    const mensagemErro = mensagemServidor || 'Não foi possível criar a conta.'
-    throw new Error(mensagemErro)
+    throw new Error(mensagemErroApi(error, 'Não foi possível criar a conta.'))
   }
 }
 

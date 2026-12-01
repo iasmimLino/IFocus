@@ -1,9 +1,19 @@
 package com.ifocus.ifocus.service;
 
 import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.SecureRandom;
+import java.util.EnumSet;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -30,8 +40,8 @@ public class AdminTokenService {
 
     public AdminTokenService(@Value("${IFOCUS_JWT_SECRET:}") String configuredSecret) {
         if (configuredSecret == null || configuredSecret.isBlank()) {
-            signingKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
-            logger.warn("IFOCUS_JWT_SECRET is unset; admin tokens will be invalidated when the backend restarts.");
+            signingKey = Keys.hmacShaKeyFor(loadOrCreateLocalSecret());
+            logger.warn("IFOCUS_JWT_SECRET is unset; using the persistent local signing key in data/ifocus-jwt.key.");
         } else {
             byte[] secretBytes = configuredSecret.getBytes(StandardCharsets.UTF_8);
             if (secretBytes.length < 32) {
@@ -45,6 +55,7 @@ public class AdminTokenService {
         Instant issuedAt = Instant.now();
         return Jwts.builder()
                 .setSubject(Long.toString(admin.getId_disciplina()))
+                .setId(UUID.randomUUID().toString())
                 .claim("login", admin.getLogin())
                 .claim("role", "ADMIN")
                 .setIssuedAt(Date.from(issuedAt))
@@ -57,6 +68,7 @@ public class AdminTokenService {
         Instant issuedAt = Instant.now();
         return Jwts.builder()
                 .setSubject(Long.toString(user.getId_user()))
+                .setId(UUID.randomUUID().toString())
                 .claim("email", user.getEmail())
                 .claim("role", "STUDENT")
                 .setIssuedAt(Date.from(issuedAt))
@@ -71,5 +83,34 @@ public class AdminTokenService {
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
+    }
+
+    private byte[] loadOrCreateLocalSecret() {
+        Path secretPath = Path.of("data", "ifocus-jwt.key");
+        try {
+            Files.createDirectories(secretPath.getParent());
+            try {
+                byte[] secret = new byte[32];
+                new SecureRandom().nextBytes(secret);
+                try {
+                    Files.createFile(secretPath, PosixFilePermissions.asFileAttribute(
+                            EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)));
+                } catch (UnsupportedOperationException exception) {
+                    Files.createFile(secretPath);
+                }
+                Files.write(secretPath, secret, StandardOpenOption.WRITE);
+                return secret;
+            } catch (FileAlreadyExistsException exception) {
+                byte[] secret = Files.readAllBytes(secretPath);
+                if (secret.length < 32) {
+                    throw new IllegalStateException("The local JWT signing key is invalid.");
+                }
+                return secret;
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Set IFOCUS_JWT_SECRET or allow the backend to create data/ifocus-jwt.key.",
+                    exception);
+        }
     }
 }

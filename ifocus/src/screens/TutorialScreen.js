@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import Header from '../components/Header'
 import { ETAPAS_TUTORIAL } from '../components/TutorialGuide'
 import { colors } from '../theme/colors'
-import MascoteTutorial from '../../assets/Mascote do tutorial.svg'
+
+const mascoteTutorial = require('../../assets/Mascote do tutorial.png')
 
 const STORAGE_KEY = 'ifocus:tutorial:completed'
 const ICONES = ['home-outline', 'calendar-outline', 'timer-outline', 'list-outline', 'stats-chart-outline']
@@ -80,11 +81,11 @@ export default function TutorialScreen({ navigation }) {
             </View>
             <Text style={styles.progressText}>{concluidos.length} de {ETAPAS_TUTORIAL.length} guias concluídos</Text>
           </View>
-          <MascoteTutorial
-            width={mascotWidth}
-            height={mascotHeight}
-            preserveAspectRatio="xMidYMid meet"
-            style={styles.heroMascot}
+          <Image
+            source={mascoteTutorial}
+            style={[styles.heroMascot, { width: mascotWidth, height: mascotHeight }]}
+            resizeMode="contain"
+            accessible
             accessibilityLabel="Mascote do tutorial iFocus"
           />
         </View>

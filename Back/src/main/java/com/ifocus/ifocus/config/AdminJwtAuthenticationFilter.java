@@ -9,6 +9,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.ifocus.ifocus.service.AdminTokenService;
+import com.ifocus.ifocus.repository.RevokedTokenRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -20,9 +21,13 @@ import jakarta.servlet.http.HttpServletResponse;
 public class AdminJwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final AdminTokenService tokenService;
+    private final RevokedTokenRepository revokedTokenRepository;
 
-    public AdminJwtAuthenticationFilter(AdminTokenService tokenService) {
+    public AdminJwtAuthenticationFilter(
+            AdminTokenService tokenService,
+            RevokedTokenRepository revokedTokenRepository) {
         this.tokenService = tokenService;
+        this.revokedTokenRepository = revokedTokenRepository;
     }
 
     @Override
@@ -34,12 +39,17 @@ public class AdminJwtAuthenticationFilter extends OncePerRequestFilter {
         if (authorization != null && authorization.startsWith("Bearer ")) {
             try {
                 Claims claims = tokenService.parse(authorization.substring(7));
-                if ("ADMIN".equals(claims.get("role", String.class))) {
+                String role = claims.get("role", String.class);
+                if (claims.getId() != null
+                        && !revokedTokenRepository.existsById(claims.getId())
+                        && ("ADMIN".equals(role) || "STUDENT".equals(role))) {
                     var authentication = new UsernamePasswordAuthenticationToken(
                             claims.getSubject(),
                             null,
-                            List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+                            List.of(new SimpleGrantedAuthority("ROLE_" + role)));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
+                } else {
+                    SecurityContextHolder.clearContext();
                 }
             } catch (JwtException | IllegalArgumentException exception) {
                 SecurityContextHolder.clearContext();

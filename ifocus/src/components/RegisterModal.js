@@ -4,9 +4,7 @@ import { colors } from '../theme/colors'
 
 /**
  * Modal simples de "Criar conta" usado na tela de Login.
- * No mock, isso substitui o usuário de demonstração salvo no
- * AsyncStorage (src/api/mock.js). No Spring, chama
- * POST /api/auth/register (ver src/api/authApi.js -> register()).
+ * O cadastro é feito pelo serviço real de autenticação Spring.
  */
 export default function RegisterModal({ visible, onCancel, onConfirm }) {
   const [nome, setNome] = useState('')

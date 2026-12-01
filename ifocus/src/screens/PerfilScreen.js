@@ -105,9 +105,7 @@ export default function PerfilScreen({ navigation }) {
       }
       const atualizado = await atualizarPerfil(campos)
       setPerfil({ ...campos, ...atualizado })
-      setMensagem(atualizado.localOnly
-        ? 'Perfil salvo somente neste dispositivo durante o desenvolvimento.'
-        : 'Alterações salvas.')
+      setMensagem('Alterações salvas.')
     } catch {
       setMensagem('Não foi possível salvar as alterações do perfil.')
     } finally {
@@ -226,7 +224,7 @@ export default function PerfilScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
-            {!!mensagem && <Text style={perfil?.localOnly ? styles.localNotice : styles.feedback}>{mensagem}</Text>}
+            {!!mensagem && <Text style={styles.feedback}>{mensagem}</Text>}
             <TouchableOpacity
               style={[styles.saveButton, (salvando || !perfil) && styles.disabledButton]}
               onPress={salvarAlteracoes}
@@ -305,7 +303,6 @@ const styles = StyleSheet.create({
   disabledButton: { opacity: 0.6 },
   saveButtonText: { color: colors.white, fontSize: 9, fontWeight: '700' },
   feedback: { color: '#8B3030', fontSize: 9, textAlign: 'center', marginBottom: 7 },
-  localNotice: { color: colors.muted, fontSize: 8, textAlign: 'center', marginBottom: 7 },
   moreInfoButton: { alignSelf: 'center', paddingVertical: 8 },
   moreInfoText: { color: colors.muted, fontSize: 8, textDecorationLine: 'underline' },
   loading: { marginTop: 28 },

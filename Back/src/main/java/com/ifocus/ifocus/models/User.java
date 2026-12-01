@@ -54,6 +54,12 @@ public class User implements Serializable{ // serializa a classe oara import reg
 
   private String cidade;
 
+  private String curso;
+
+  private String campus;
+
+  private String anoSerie;
+
   @ManyToOne
   @JoinColumn(name = "id_turma")
     private Turma turma;

@@ -7,7 +7,7 @@ import { colors } from '../theme/colors'
  * relaxamento (em minutos) e quantidade de etapas. Salva via
  * src/api/pomodoroApi.js -> salvarConfig().
  */
-export default function PomodoroConfigModal({ visible, config, onCancel, onSalvar }) {
+export default function PomodoroConfigModal({ visible, config, erroSalvar, onCancel, onSalvar }) {
   const [foco, setFoco] = useState('25')
   const [relax, setRelax] = useState('15')
   const [etapas, setEtapas] = useState('')
@@ -61,6 +61,7 @@ export default function PomodoroConfigModal({ visible, config, onCancel, onSalva
           />
 
           {!!erro && <Text style={styles.error}>{erro}</Text>}
+          {!!erroSalvar && <Text style={styles.error}>{erroSalvar}</Text>}
 
           <View style={styles.row}>
             <TouchableOpacity style={styles.btn} onPress={onCancel}>

@@ -1,6 +1,7 @@
 package com.ifocus.ifocus.DTO;
 
 import com.ifocus.ifocus.models.Evento;
+import com.ifocus.ifocus.models.Atividade_Status;
 import java.io.Serializable;
 import java.util.Date;
 
@@ -19,6 +20,7 @@ public class EventoDTO implements Serializable {
     private Boolean notificar;
     private String inicio;
     private String fim;
+    private Atividade_Status statusKanban;
     private Long idTurma;
     private Long idUsuario;
 
@@ -38,6 +40,9 @@ public class EventoDTO implements Serializable {
         this.notificar = entity.getNotificar();
         this.inicio = entity.getInicio();
         this.fim = entity.getFim();
+        this.statusKanban = entity.getStatusKanban() == null
+                ? Atividade_Status.A_FAZER
+                : entity.getStatusKanban();
         if (entity.getTurma() != null) {
             this.idTurma = entity.getTurma().getId_turma();
         }
@@ -80,6 +85,9 @@ public class EventoDTO implements Serializable {
 
     public String getFim() { return fim; }
     public void setFim(String fim) { this.fim = fim; }
+
+    public Atividade_Status getStatusKanban() { return statusKanban; }
+    public void setStatusKanban(Atividade_Status statusKanban) { this.statusKanban = statusKanban; }
 
     public Long getIdTurma() { return idTurma; }
     public void setIdTurma(Long idTurma) { this.idTurma = idTurma; }

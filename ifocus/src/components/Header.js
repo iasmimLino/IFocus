@@ -4,8 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '../theme/colors'
 import SideMenu from './SideMenu'
-import { logout } from '../api/authApi'
-import { DEV_AUTH_BYPASS } from '../api/config'
+import { useAuth } from '../auth/AuthContext'
 
 // Sobe a cadeia de navegadores aninhados (Tab -> Stack) até achar o
 // navigator raiz, que é quem realmente controla a tela "Login"/"MainTabs".
@@ -33,6 +32,7 @@ export default function Header({
   const [menuAberto, setMenuAberto] = useState(false)
   const insets = useSafeAreaInsets()
   const rootNavigation = navegadorRaiz(navigation)
+  const { encerrarSessao } = useAuth()
 
   function handleSair() {
     Alert.alert('Sair', 'Deseja encerrar a sessão?', [
@@ -41,8 +41,14 @@ export default function Header({
         text: 'Sair',
         style: 'destructive',
         onPress: async () => {
-          await logout()
-          rootNavigation.reset({ index: 0, routes: [{ name: DEV_AUTH_BYPASS ? 'MainTabs' : 'Login' }] })
+          try {
+            await encerrarSessao()
+          } catch {
+            Alert.alert(
+              'Sessão encerrada',
+              'O acesso foi encerrado neste dispositivo, mas não foi possível invalidar a sessão no servidor.'
+            )
+          }
         },
       },
     ])

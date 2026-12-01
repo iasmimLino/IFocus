@@ -1,7 +1,5 @@
 import api from './client'
-import { USE_MOCK } from './config'
-import { loadDb, saveDb, delay } from './mock'
-import { buscarKanban, removerItem } from './kanbanApi'
+import { buscarKanban, removerItem, statusDaCategoria } from './kanbanApi'
 
 function normalizarEvento(evento) {
   return {
@@ -49,17 +47,9 @@ function mapearItensKanban(kanban, dataFiltro) {
  *   GET /api/turma/eventos/mes?ano=2024&mes=2         -> todas as datas do mês com evento da turma
  */
 export async function listarEventos(data) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    return [
-      ...db.eventos.filter((evento) => evento.data === data),
-      ...mapearItensKanban(db.kanban, data),
-    ]
-  }
   const [{ data: eventos }, kanban] = await Promise.all([
     api.get('/eventos', { params: { data } }),
-    buscarKanban().catch(() => null),
+    buscarKanban(),
   ])
   return [
     ...eventos.map(normalizarEvento).filter((evento) => !data || evento.data === data),
@@ -70,16 +60,9 @@ export async function listarEventos(data) {
 // Retorna o conjunto de dias (YYYY-MM-DD) do mês que têm pelo menos um
 // evento pessoal — usado para destacar dias no calendário mensal.
 export async function listarDiasComEventos(prefixoMes) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    const diasEventos = db.eventos.filter((evento) => evento.data.startsWith(prefixoMes)).map((evento) => evento.data)
-    const diasKanban = mapearItensKanban(db.kanban).filter((evento) => evento.data.startsWith(prefixoMes)).map((evento) => evento.data)
-    return [...new Set([...diasEventos, ...diasKanban])]
-  }
   const [{ data: eventos }, kanban] = await Promise.all([
     api.get('/eventos'),
-    buscarKanban().catch(() => null),
+    buscarKanban(),
   ])
   const diasEventos = eventos.map(normalizarEvento)
     .filter((evento) => evento.data.startsWith(prefixoMes))
@@ -89,52 +72,30 @@ export async function listarDiasComEventos(prefixoMes) {
 }
 
 export async function criarEvento(evento) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    const novo = { ...evento, id: Date.now() }
-    db.eventos.push(novo)
-    await saveDb(db)
-    return novo
-  }
   const { data } = await api.post('/eventos', eventoParaApi(evento))
   return normalizarEvento(data)
 }
 
 export async function listarEventosCronograma() {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    return db.eventos
-  }
   const { data } = await api.get('/eventos')
   return data.map(normalizarEvento)
 }
 
 export async function editarEvento(id, evento) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    const indice = db.eventos.findIndex((item) => item.id === id)
-    if (indice < 0) throw new Error('Compromisso não encontrado.')
-    db.eventos[indice] = { ...db.eventos[indice], ...evento, id }
-    await saveDb(db)
-    return db.eventos[indice]
-  }
   const { data } = await api.put(`/eventos/${id}`, eventoParaApi(evento))
+  return normalizarEvento(data)
+}
+
+export async function moverEventoKanban(id, categoriaId) {
+  const { data } = await api.patch(`/eventos/${id}/status`, null, {
+    params: { novoStatus: statusDaCategoria(categoriaId) },
+  })
   return normalizarEvento(data)
 }
 
 export async function removerEvento(id) {
   if (typeof id === 'string' && id.startsWith('kanban:')) {
     await removerItem(id.slice('kanban:'.length))
-    return true
-  }
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    db.eventos = db.eventos.filter((e) => e.id !== id)
-    await saveDb(db)
     return true
   }
   await api.delete(`/eventos/${id}`)
@@ -144,31 +105,16 @@ export async function removerEvento(id) {
 // ---------- Turma (calendário da turma/classe) ----------
 
 export async function buscarTurma() {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    return db.turma
-  }
   const { data } = await api.get('/turma')
   return data
 }
 
 export async function listarEventosTurma(data) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    return db.eventosTurma.filter((e) => e.data === data)
-  }
   const { data: res } = await api.get('/turma/eventos', { params: { data } })
-  return res
+  return res.map(normalizarEvento)
 }
 
 export async function listarDiasComEventosTurma(prefixoMes) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    return [...new Set(db.eventosTurma.filter((e) => e.data.startsWith(prefixoMes)).map((e) => e.data))]
-  }
   const [ano, mes] = prefixoMes.split('-').map(Number)
   const { data } = await api.get('/turma/eventos/mes', { params: { ano, mes } })
   return data

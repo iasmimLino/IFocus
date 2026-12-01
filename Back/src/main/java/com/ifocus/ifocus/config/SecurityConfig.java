@@ -1,5 +1,6 @@
 package com.ifocus.ifocus.config;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -8,11 +9,14 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.ifocus.ifocus.service.AdminTokenService;
+import com.ifocus.ifocus.repository.RevokedTokenRepository;
 
 @Configuration
 @EnableWebSecurity
@@ -21,28 +25,39 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            AdminTokenService adminTokenService) throws Exception {
+            AdminTokenService adminTokenService,
+            RevokedTokenRepository revokedTokenRepository) throws Exception {
         http
             .csrf(csrf -> csrf.disable()) // Desabilita CSRF para APIs REST
+            .httpBasic(httpBasic -> httpBasic.disable())
+            .formLogin(formLogin -> formLogin.disable())
+            .logout(logout -> logout.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // Não guarda sessão no servidor (ideal para JWT/Moodle)
             .authorizeHttpRequests(authorize -> authorize
-                .requestMatchers("/h2-console/**").permitAll() // Libera console H2 se usar
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/user_admin/login", "/api/user_admin/login").permitAll()
                 .requestMatchers("/user_admin/**", "/api/user_admin/**").hasRole("ADMIN")
                 .requestMatchers(
+                    "/usuario/**",
+                    "/disciplina/**",
+                    "/participantes/**",
+                    "/turma/listar",
+                    "/turma/cadastrar",
+                    "/api/turma/listar",
+                    "/api/turma/cadastrar").hasRole("ADMIN")
+                .requestMatchers(
                     "/api/auth/register",
                     "/api/auth/login",
-                    "/usuario/cadastrar",
-                    "/usuario/login",
-                    "/users/cadastrar",
-                    "/users/login").permitAll()
-                .anyRequest().permitAll() // As demais áreas mantêm a autorização atual.
+                    "/api/auth/password-reset/request",
+                    "/api/auth/password-reset/confirm",
+                    "/ping").permitAll()
+                .anyRequest().authenticated()
             )
             .exceptionHandling(exceptionHandling -> exceptionHandling
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .headers(headers -> headers.frameOptions(frame -> frame.disable())) // Necessário para exibir o H2 Console se utilizar
+            .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
             .addFilterBefore(
-                    new AdminJwtAuthenticationFilter(adminTokenService),
+                    new AdminJwtAuthenticationFilter(adminTokenService, revokedTokenRepository),
                     UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -52,5 +67,12 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public UserDetailsService userDetailsService() {
+        return username -> {
+            throw new UsernameNotFoundException("O backend aceita somente autenticação por token.");
+        };
     }
 }

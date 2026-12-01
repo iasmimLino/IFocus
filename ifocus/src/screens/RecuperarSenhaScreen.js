@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -14,18 +13,72 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { redefinirSenha, solicitarRecuperacaoSenha } from '../api/authApi'
 import Brand from '../../assets/Brand.svg'
 
 const mascote = require('../../assets/Foca Confusa.png')
 
 export default function RecuperarSenhaScreen({ navigation }) {
   const [email, setEmail] = useState('')
+  const [token, setToken] = useState('')
+  const [senha, setSenha] = useState('')
+  const [confirmarSenha, setConfirmarSenha] = useState('')
+  const [solicitado, setSolicitado] = useState(false)
+  const [concluido, setConcluido] = useState(false)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [sucesso, setSucesso] = useState('')
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   const alturaHero = Math.min(260, Math.max(220, height * 0.29))
 
-  function informarIndisponibilidade() {
-    Alert.alert('Recuperação indisponível', 'Nenhum e-mail foi enviado porque a recuperação de senha ainda não está disponível.')
+  async function handleSolicitar() {
+    setErro('')
+    setSucesso('')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErro('Informe um e-mail válido.')
+      return
+    }
+
+    setCarregando(true)
+    try {
+      await solicitarRecuperacaoSenha(email)
+      setSolicitado(true)
+      setSucesso('Se a conta existir, um código de recuperação será enviado para o e-mail informado.')
+    } catch (error) {
+      setErro(error.message)
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  async function handleRedefinir() {
+    setErro('')
+    setSucesso('')
+    if (!token.trim() || !senha || !confirmarSenha) {
+      setErro('Preencha o código e os dois campos de senha.')
+      return
+    }
+    if (senha.length < 8 || !/[0-9]/.test(senha)) {
+      setErro('A senha deve ter pelo menos 8 caracteres e 1 número.')
+      return
+    }
+    if (senha !== confirmarSenha) {
+      setErro('As senhas digitadas não coincidem.')
+      return
+    }
+
+    setCarregando(true)
+    try {
+      await redefinirSenha(token, senha)
+      setConcluido(true)
+      setSolicitado(false)
+      setSucesso('Senha redefinida. Você já pode entrar com a nova senha.')
+    } catch (error) {
+      setErro(error.message)
+    } finally {
+      setCarregando(false)
+    }
   }
 
   return (
@@ -52,31 +105,89 @@ export default function RecuperarSenhaScreen({ navigation }) {
 
         <View style={[styles.panel, { paddingBottom: Math.max(22, insets.bottom + 14) }]}>
           <Text style={styles.panelTitle}>Recuperar acesso</Text>
-          <Text style={styles.panelSub}>Informe o e-mail da sua conta para continuar.</Text>
+          <Text style={styles.panelSub}>
+            {solicitado ? 'Digite o código recebido por e-mail e escolha uma nova senha.' : 'Informe o e-mail da sua conta para continuar.'}
+          </Text>
 
-          <Text style={styles.label}>E-mail</Text>
-          <View style={styles.field}>
-            <Ionicons name="mail-outline" size={19} color="#8A9D88" />
-            <TextInput
-              style={styles.input}
-              placeholder="Insira seu e-mail"
-              placeholderTextColor="#8A9D88"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-          </View>
+          {!solicitado && !concluido && (
+            <>
+              <Text style={styles.label}>E-mail</Text>
+              <View style={styles.field}>
+                <Ionicons name="mail-outline" size={19} color="#8A9D88" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Insira seu e-mail"
+                  placeholderTextColor="#8A9D88"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+              </View>
+            </>
+          )}
 
-          <TouchableOpacity style={styles.primaryButton} onPress={informarIndisponibilidade}>
-            <Ionicons name="mail-outline" size={19} color="#B5D99A" />
-            <Text style={styles.primaryButtonText}>Enviar link</Text>
+          {solicitado && (
+            <>
+              <Text style={styles.label}>Código de recuperação</Text>
+              <View style={styles.field}>
+                <Ionicons name="key-outline" size={19} color="#8A9D88" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Insira o código enviado por e-mail"
+                  placeholderTextColor="#8A9D88"
+                  value={token}
+                  onChangeText={setToken}
+                  autoCapitalize="none"
+                />
+              </View>
+
+              <Text style={styles.label}>Nova senha</Text>
+              <View style={styles.field}>
+                <Ionicons name="lock-closed-outline" size={19} color="#8A9D88" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Crie uma nova senha"
+                  placeholderTextColor="#8A9D88"
+                  value={senha}
+                  onChangeText={setSenha}
+                  secureTextEntry
+                />
+              </View>
+
+              <Text style={styles.label}>Confirmar nova senha</Text>
+              <View style={styles.field}>
+                <Ionicons name="lock-closed-outline" size={19} color="#8A9D88" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Confirme a nova senha"
+                  placeholderTextColor="#8A9D88"
+                  value={confirmarSenha}
+                  onChangeText={setConfirmarSenha}
+                  secureTextEntry
+                />
+              </View>
+            </>
+          )}
+
+          {!!erro && <Text style={styles.error}>{erro}</Text>}
+          {!!sucesso && <Text style={styles.success}>{sucesso}</Text>}
+
+          <TouchableOpacity
+            style={[styles.primaryButton, concluido && styles.primaryButtonDisabled]}
+            onPress={solicitado ? handleRedefinir : handleSolicitar}
+            disabled={carregando || concluido}
+          >
+            {!concluido && <Ionicons name={solicitado ? 'key-outline' : 'mail-outline'} size={19} color="#B5D99A" />}
+            <Text style={styles.primaryButtonText}>
+              {carregando ? 'Aguarde...' : concluido ? 'Senha atualizada' : solicitado ? 'Redefinir senha' : 'Enviar código'}
+            </Text>
           </TouchableOpacity>
 
           <View style={styles.notice} accessibilityRole="alert">
             <Ionicons name="shield-checkmark-outline" size={17} color="#1C3F1E" />
             <Text style={styles.noticeText}>
-              A recuperação de senha ainda não está disponível. Nenhum e-mail foi enviado.
+              O código expira em 15 minutos. Se o serviço de e-mail não estiver configurado, o aplicativo informará que a solicitação não foi enviada.
             </Text>
           </View>
 
@@ -111,7 +222,10 @@ const styles = StyleSheet.create({
   field: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F4F8EB', borderColor: '#DDE9CE', borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, marginBottom: 16 },
   input: { flex: 1, color: '#283728', fontSize: 12, paddingVertical: 10 },
   primaryButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 13, backgroundColor: '#1C3F1E' },
+  primaryButtonDisabled: { opacity: 0.65 },
   primaryButtonText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  error: { color: '#B42318', fontSize: 12, marginBottom: 10 },
+  success: { color: '#1C3F1E', fontSize: 11, lineHeight: 16, marginBottom: 10 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#E6F0D8', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginTop: 12 },
   noticeText: { flex: 1, color: '#1C3F1E', fontSize: 10, lineHeight: 15 },
   footerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 14 },

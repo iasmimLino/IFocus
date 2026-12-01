@@ -125,9 +125,6 @@ export default function ConfigNotificacoesScreen({ navigation }) {
             </View>
           )
         })}
-        {prefs.localOnly && (
-          <Text style={styles.localNotice}>Preferências salvas somente neste dispositivo durante o desenvolvimento.</Text>
-        )}
       </ScrollView>
     </View>
   )
@@ -145,5 +142,4 @@ const styles = StyleSheet.create({
   optionCopy: { flex: 1 },
   optionTitle: { color: colors.text, fontSize: 9, fontWeight: '600' },
   optionDescription: { color: colors.muted, fontSize: 8, marginTop: 2 },
-  localNotice: { color: colors.muted, fontSize: 8, lineHeight: 13, textAlign: 'center', marginTop: 1 },
 })

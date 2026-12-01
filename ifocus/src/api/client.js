@@ -1,5 +1,6 @@
 import axios from 'axios'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as SecureStore from 'expo-secure-store'
+import { notifySessionExpired } from './authEvents'
 
 /**
  * ======================================================================
@@ -24,7 +25,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use(async (config) => {
-  const token = await AsyncStorage.getItem('token')
+  const token = await SecureStore.getItemAsync('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -33,8 +34,8 @@ api.interceptors.response.use(
   (res) => res,
   async (err) => {
     if (err.response?.status === 401) {
-      await AsyncStorage.removeItem('token')
-      await AsyncStorage.removeItem('authRole')
+      await SecureStore.deleteItemAsync('token')
+      notifySessionExpired()
     }
     return Promise.reject(err)
   }

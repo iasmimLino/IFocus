@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, useWindowDimensions } from 'react-native'
+import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, useWindowDimensions } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
-import { buscarConfig, salvarConfig, encerrarSessao, iniciarNovaSessao } from '../api/pomodoroApi'
+import { buscarConfig, salvarConfig, iniciarNovaSessao, registrarEstudo } from '../api/pomodoroApi'
 import Header from '../components/Header'
 import PomodoroConfigModal from '../components/PomodoroConfigModal'
 import { colors } from '../theme/colors'
-import MascotePulandoFeliz from '../../assets/Mascote pulando feliz.svg'
+
+const mascotePulandoFeliz = require('../../assets/Mascote pulando feliz.png')
 
 function formatar(segundos) {
   const s = Math.max(0, segundos)
@@ -33,6 +34,8 @@ export default function PomodoroScreen({ navigation }) {
   const { width: screenWidth } = useWindowDimensions()
   const [config, setConfig] = useState(null)
   const [erroConfig, setErroConfig] = useState('')
+  const [erroSalvarConfig, setErroSalvarConfig] = useState('')
+  const [erroSessao, setErroSessao] = useState('')
   const [tentativaConfig, setTentativaConfig] = useState(0)
   const [status, setStatus] = useState('parado') // parado | rodando | pausado | encerrada
   const [etapaAtual, setEtapaAtual] = useState(1) // 1-indexed
@@ -40,6 +43,8 @@ export default function PomodoroScreen({ navigation }) {
   const [configAberta, setConfigAberta] = useState(false)
   const intervalRef = useRef(null)
   const avancandoEtapaRef = useRef(false)
+  const etapaFocoRegistradaRef = useRef(false)
+  const clientKeyRef = useRef(null)
   const ringSize = Math.min(258, Math.max(1, screenWidth - 40))
   const ringCenterSize = ringSize * (220 / 258)
   const mascotWidth = ringSize * (102 / 258)
@@ -68,7 +73,10 @@ export default function PomodoroScreen({ navigation }) {
         if (!avancandoEtapaRef.current) {
           avancandoEtapaRef.current = true
           avancarEtapa()
-            .catch(() => {})
+            .catch(() => {
+              setErroSessao('Não foi possível registrar o progresso. Verifique a conexão e tente novamente.')
+              setStatus('pausado')
+            })
             .finally(() => { avancandoEtapaRef.current = false })
         }
         return 0
@@ -79,6 +87,18 @@ export default function PomodoroScreen({ navigation }) {
 
   async function avancarEtapa() {
     clearInterval(intervalRef.current)
+    if (etapaAtual % 2 === 1 && !etapaFocoRegistradaRef.current) {
+      clientKeyRef.current = clientKeyRef.current
+        || `${config.sessaoAtual}-${etapaAtual}-${Date.now()}`
+      await registrarEstudo({
+        tipo: 'FOCO',
+        duracaoPlanejadaSegundos: config.tempoFoco,
+        duracaoConcluidaSegundos: config.tempoFoco,
+        clientKey: clientKeyRef.current,
+      })
+      etapaFocoRegistradaRef.current = true
+    }
+    setErroSessao('')
     const proxima = etapaAtual + 1
 
     if (config.etapas && proxima > config.etapas) {
@@ -87,17 +107,20 @@ export default function PomodoroScreen({ navigation }) {
       setConfig(novoConfig)
       setEtapaAtual(1)
       setRestante(novoConfig.tempoFoco)
+      etapaFocoRegistradaRef.current = false
+      clientKeyRef.current = null
       return
     }
 
     const emFoco = proxima % 2 === 1
     setEtapaAtual(proxima)
     setRestante(emFoco ? config.tempoFoco : config.tempoRelaxamento)
+    etapaFocoRegistradaRef.current = false
+    clientKeyRef.current = null
   }
 
   async function handleEncerrar() {
     clearInterval(intervalRef.current)
-    await encerrarSessao(config?.sessaoAtual)
     setStatus('encerrada')
   }
 
@@ -122,22 +145,34 @@ export default function PomodoroScreen({ navigation }) {
   }
 
   async function handleNovaSessaoManual() {
-    const novoConfig = await iniciarNovaSessao()
-    setConfig(novoConfig)
-    setEtapaAtual(1)
-    setRestante(novoConfig.tempoFoco)
-    setStatus('rodando')
+    try {
+      const novoConfig = await iniciarNovaSessao()
+      setConfig(novoConfig)
+      setEtapaAtual(1)
+      setRestante(novoConfig.tempoFoco)
+      setStatus('rodando')
+      etapaFocoRegistradaRef.current = false
+      clientKeyRef.current = null
+      setErroSessao('')
+    } catch {
+      setErroSessao('Não foi possível iniciar uma nova sessão. Verifique a conexão e tente novamente.')
+    }
   }
 
   async function handleSalvarConfig(novosValores) {
-    const atualizado = await salvarConfig(novosValores)
-    const duracaoAnterior = etapaAtual % 2 === 1 ? config.tempoFoco : config.tempoRelaxamento
-    const duracaoNova = etapaAtual % 2 === 1 ? atualizado.tempoFoco : atualizado.tempoRelaxamento
-    setConfig(atualizado)
-    setRestante((valor) => status === 'rodando'
-      ? Math.max(1, valor + duracaoNova - duracaoAnterior)
-      : atualizado.tempoFoco)
-    setConfigAberta(false)
+    setErroSalvarConfig('')
+    try {
+      const atualizado = await salvarConfig(novosValores)
+      const duracaoAnterior = etapaAtual % 2 === 1 ? config.tempoFoco : config.tempoRelaxamento
+      const duracaoNova = etapaAtual % 2 === 1 ? atualizado.tempoFoco : atualizado.tempoRelaxamento
+      setConfig(atualizado)
+      setRestante((valor) => status === 'rodando'
+        ? Math.max(1, valor + duracaoNova - duracaoAnterior)
+        : atualizado.tempoFoco)
+      setConfigAberta(false)
+    } catch {
+      setErroSalvarConfig('Não foi possível salvar as configurações do Pomodoro. Verifique a conexão.')
+    }
   }
 
   if (!config) {
@@ -170,18 +205,14 @@ export default function PomodoroScreen({ navigation }) {
     : status === 'pausado'
       ? 'Pausada'
       : status === 'encerrada'
-        ? 'Concluída'
+        ? 'Interrompida'
         : 'Pronta para começar'
 
   return (
     <View style={styles.container}>
       <Header navigation={navigation} title="Pomodoro" compact />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {config.localOnly && (
-          <Text style={styles.localNotice}>
-            Modo temporário: as configurações do Pomodoro ficam apenas nesta execução e não são salvas no backend.
-          </Text>
-        )}
+        {!!erroSessao && <Text style={styles.operationError}>{erroSessao}</Text>}
         <View style={styles.sessionCard}>
           <View style={styles.sessionIcon}>
             <Ionicons name="timer-outline" size={18} color={colors.dark} />
@@ -244,7 +275,11 @@ export default function PomodoroScreen({ navigation }) {
           </Svg>
           <View style={[styles.ringCenter, { width: ringCenterSize, height: ringCenterSize }]}>
             {status === 'encerrada' ? (
-              <MascotePulandoFeliz width={mascotWidth} height={mascotHeight} preserveAspectRatio="xMidYMid meet" />
+              <Image
+                source={mascotePulandoFeliz}
+                style={[styles.completedMascot, { width: mascotWidth, height: mascotHeight }]}
+                resizeMode="contain"
+              />
             ) : (
               <Text style={styles.clockText}>
                 {formatar(restante || (status === 'parado' ? config.tempoFoco : 0))}
@@ -259,8 +294,8 @@ export default function PomodoroScreen({ navigation }) {
 
         {status === 'encerrada' && (
           <View style={styles.completedCopy}>
-            <Text style={styles.completedTitle}>Sessão encerrada!</Text>
-            <Text style={styles.completedSubtitle}>Ótimo trabalho, confira o resumo</Text>
+            <Text style={styles.completedTitle}>Sessão interrompida</Text>
+            <Text style={styles.completedSubtitle}>Somente etapas concluídas são registradas</Text>
           </View>
         )}
 
@@ -332,6 +367,7 @@ export default function PomodoroScreen({ navigation }) {
       <PomodoroConfigModal
         visible={configAberta}
         config={config}
+        erroSalvar={erroSalvarConfig}
         onCancel={() => setConfigAberta(false)}
         onSalvar={handleSalvarConfig}
       />
@@ -345,7 +381,7 @@ const styles = StyleSheet.create({
   loadError: { color: colors.text, textAlign: 'center' },
   retryText: { color: colors.dark, fontWeight: '700' },
   content: { alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
-  localNotice: { width: '100%', padding: 8, borderRadius: 10, marginBottom: 8, backgroundColor: '#FFF3D6', color: '#6B501B', fontSize: 10, textAlign: 'center' },
+  operationError: { width: '100%', padding: 8, borderRadius: 10, marginBottom: 8, backgroundColor: '#FCE8E8', color: '#8C302B', fontSize: 10, textAlign: 'center' },
   sessionCard: { width: '100%', minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 18, backgroundColor: colors.dark, elevation: 3 },
   sessionIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: '#ACD095' },
   sessionCopy: { flex: 1 },
@@ -354,6 +390,7 @@ const styles = StyleSheet.create({
   editButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' },
   ringWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: 4 },
   ringCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  completedMascot: { transform: [{ scale: 0.96 }] },
   clockText: { fontSize: 28, lineHeight: 34, fontWeight: '800', textAlign: 'center', color: colors.dark },
   clockSub: { fontSize: 9, lineHeight: 14, fontWeight: '500', color: colors.muted },
   completedCopy: { alignItems: 'center', marginTop: -4, marginBottom: 11 },

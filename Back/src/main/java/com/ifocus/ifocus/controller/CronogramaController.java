@@ -13,9 +13,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.Authentication;
 
 import com.ifocus.ifocus.DTO.CronogramaDTO;
+import com.ifocus.ifocus.models.User;
+import com.ifocus.ifocus.service.AuthenticatedUserService;
 import com.ifocus.ifocus.service.CronogramaService;
 
 @RestController
@@ -23,40 +25,52 @@ import com.ifocus.ifocus.service.CronogramaService;
 public class CronogramaController {
 
     private final CronogramaService cronogramaService;
+    private final AuthenticatedUserService authenticatedUserService;
 
-    // Injeção via construtor (Boa prática)
-    public CronogramaController(CronogramaService cronogramaService) {
+    public CronogramaController(
+            CronogramaService cronogramaService,
+            AuthenticatedUserService authenticatedUserService) {
         this.cronogramaService = cronogramaService;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
     @GetMapping
-    public ResponseEntity<List<CronogramaDTO>> listar() {
-        List<CronogramaDTO> cronogramas = cronogramaService.listar();
+    public ResponseEntity<List<CronogramaDTO>> listar(Authentication authentication) {
+        List<CronogramaDTO> cronogramas = cronogramaService.listar(usuario(authentication));
         return ResponseEntity.ok(cronogramas);
     }
 
     @PostMapping
-    public ResponseEntity<CronogramaDTO> insert(@Validated @RequestBody CronogramaDTO dto, @RequestParam Long idUsuario) {
-        CronogramaDTO novoCronograma = cronogramaService.insert(dto, idUsuario);
+    public ResponseEntity<CronogramaDTO> insert(
+            @Validated @RequestBody CronogramaDTO dto,
+            Authentication authentication) {
+        CronogramaDTO novoCronograma = cronogramaService.insert(dto, usuario(authentication));
         return ResponseEntity.status(HttpStatus.CREATED).body(novoCronograma);
     }
 
     // Essencial para o RF008 (Ajustar horários/tarefas)
     @PutMapping("/{id}")
-    public ResponseEntity<CronogramaDTO> atualizar(@PathVariable Long id,@Validated @RequestBody CronogramaDTO dto, @RequestParam Long idUsuario) {
-        CronogramaDTO atualizado = cronogramaService.atualizar(id, dto, idUsuario);
+    public ResponseEntity<CronogramaDTO> atualizar(
+            @PathVariable Long id,
+            @Validated @RequestBody CronogramaDTO dto,
+            Authentication authentication) {
+        CronogramaDTO atualizado = cronogramaService.atualizar(id, dto, usuario(authentication));
         return ResponseEntity.ok(atualizado);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletar(@PathVariable Long id, @RequestParam Long idUsuario) {
-        cronogramaService.deletar(id,idUsuario);
+    public ResponseEntity<Void> deletar(@PathVariable Long id, Authentication authentication) {
+        cronogramaService.deletar(id, usuario(authentication));
         return ResponseEntity.noContent().build();
     }
     @GetMapping("/turma/{idTurma}")
-    public ResponseEntity<List<CronogramaDTO>> listarPorTurma(@PathVariable Long idTurma) {
-    List<CronogramaDTO> cronogramas = cronogramaService.listarPorTurma(idTurma);
+    public ResponseEntity<List<CronogramaDTO>> listarPorTurma(
+            @PathVariable Long idTurma,
+            Authentication authentication) {
+        return ResponseEntity.ok(cronogramaService.listarPorTurma(idTurma, usuario(authentication)));
+    }
 
-    return ResponseEntity.ok(cronogramas);
+    private User usuario(Authentication authentication) {
+        return authenticatedUserService.requireUser(authentication);
     }
 }

@@ -101,7 +101,7 @@ export default function StudySuggestionModal({ visible, onClose }) {
     if (!visible) return undefined
     let ativo = true
     setCarregando(true)
-    Promise.all([buscarKanban(), listarMaterias().catch(() => [])])
+    Promise.all([buscarKanban(), listarMaterias()])
       .then(([board, listaMaterias]) => {
         if (!ativo) return
         const lista = criarTarefas(board)

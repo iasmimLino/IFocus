@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import * as SecureStore from 'expo-secure-store'
 import { Ionicons } from '@expo/vector-icons'
 import Header from '../components/Header'
+import { alterarSenha } from '../api/authApi'
 import { colors } from '../theme/colors'
 
 export default function ConfiguracoesScreen({ navigation }) {
@@ -27,19 +27,14 @@ export default function ConfiguracoesScreen({ navigation }) {
 
     setSalvando(true)
     try {
-      const senhaSalva = await SecureStore.getItemAsync('senhaUsuario')
-      if (senhaSalva && senhaAtual !== senhaSalva) {
-        setMensagem('A senha atual está incorreta.')
-        return
-      }
-      await SecureStore.setItemAsync('senhaUsuario', novaSenha)
+      await alterarSenha(senhaAtual, novaSenha)
       Alert.alert('Sucesso!', 'Sua senha foi alterada com sucesso.')
       setSenhaAtual('')
       setNovaSenha('')
       setConfirmarNovaSenha('')
       setSenhaVisivel({ atual: false, nova: false, confirmar: false })
-    } catch {
-      setMensagem('Erro ao verificar ou alterar a senha.')
+    } catch (error) {
+      setMensagem(error.message || 'Erro ao verificar ou alterar a senha.')
     } finally {
       setSalvando(false)
     }

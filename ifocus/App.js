@@ -1,27 +1,49 @@
 import 'react-native-gesture-handler'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, ActivityIndicator } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { NavigationContainer } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import RootNavigator from './src/navigation/RootNavigator'
-import { DEV_AUTH_BYPASS } from './src/api/config'
+import { restaurarSessao, logout } from './src/api/authApi'
+import { setSessionExpiredHandler } from './src/api/authEvents'
+import { AuthContext } from './src/auth/AuthContext'
 import { colors } from './src/theme/colors'
 
 export default function App() {
-  const [pronto, setPronto] = useState(DEV_AUTH_BYPASS)
-  const [rotaInicial, setRotaInicial] = useState(DEV_AUTH_BYPASS ? 'MainTabs' : 'Login')
+  const [usuario, setUsuario] = useState(null)
+  const [pronto, setPronto] = useState(false)
+  const [erroInicial, setErroInicial] = useState('')
 
   useEffect(() => {
-    if (DEV_AUTH_BYPASS) return
-
-    // Fora do bypass de desenvolvimento, mantém o fluxo original baseado no token salvo.
-    AsyncStorage.getItem('token').then((token) => {
-      setRotaInicial(token ? 'MainTabs' : 'Login')
-      setPronto(true)
-    })
+    let ativo = true
+    restaurarSessao()
+      .then((sessao) => {
+        if (ativo) setUsuario(sessao)
+      })
+      .catch((error) => {
+        if (ativo) setErroInicial(error.message)
+      })
+      .finally(() => {
+        if (ativo) setPronto(true)
+      })
+    return () => { ativo = false }
   }, [])
+
+  useEffect(() => setSessionExpiredHandler(() => {
+    if (!usuario) return
+    setUsuario(null)
+    setErroInicial('Sua sessão expirou. Entre novamente para continuar.')
+  }), [usuario])
+
+  const encerrarSessao = useCallback(async () => {
+    try {
+      await logout()
+    } finally {
+      setUsuario(null)
+    }
+  }, [])
+  const authValue = useMemo(() => ({ usuario, setUsuario, encerrarSessao }), [usuario, encerrarSessao])
 
   if (!pronto) {
     return (
@@ -33,10 +55,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <NavigationContainer>
-        <RootNavigator initialRouteName={rotaInicial} />
-      </NavigationContainer>
+      <AuthContext.Provider value={authValue}>
+        <StatusBar style="dark" />
+        <NavigationContainer>
+          <RootNavigator erroInicial={erroInicial} />
+        </NavigationContainer>
+      </AuthContext.Provider>
     </SafeAreaProvider>
   )
 }

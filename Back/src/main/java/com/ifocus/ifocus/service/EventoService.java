@@ -4,9 +4,14 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 import com.ifocus.ifocus.DTO.EventoDTO;
+import com.ifocus.ifocus.models.Atividade_Status;
 import com.ifocus.ifocus.models.Evento;
+import com.ifocus.ifocus.models.User;
 import com.ifocus.ifocus.repository.EventoRepository;
 
 @Service
@@ -14,26 +19,33 @@ public class EventoService {
  @Autowired
   private EventoRepository repositoryEvento;
 
+ @Autowired
+ private MateriaService materiaService;
  
-  public List<Evento> Listar() {
-    List<Evento> eventos = repositoryEvento.findAll();
-    return eventos;
+ @Transactional(readOnly = true)
+ public List<Evento> Listar(User usuario) {
+   return repositoryEvento.findAllByUserId(usuario.getId_user());
   }
 
 
-  public EventoDTO insert(EventoDTO dto) {
+ @Transactional
+ public EventoDTO insert(EventoDTO dto, User usuario) {
+   materiaService.validarPertenceAoUsuario(dto.getMateriaId(), usuario);
     Evento entidade = new Evento();
     entidade.setNome(dto.getNome());
     entidade.setData(dto.getData());
     entidade.setPrioridade(dto.getPrioridade() != null ? dto.getPrioridade() : false);
+   entidade.setUsuario(usuario);
     copiarCamposDoCronograma(dto, entidade);
     entidade = repositoryEvento.save(entidade);
     return new EventoDTO(entidade);
   }
 
-  public EventoDTO atualizar(Long id, EventoDTO dto) {
-    Evento entidade = repositoryEvento.findById(id)
-        .orElseThrow(() -> new RuntimeException("Evento não encontrado com o id: " + id));
+ @Transactional
+ public EventoDTO atualizar(Long id, EventoDTO dto, User usuario) {
+   materiaService.validarPertenceAoUsuario(dto.getMateriaId(), usuario);
+   Evento entidade = repositoryEvento.findByIdAndUserId(id, usuario.getId_user())
+       .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Evento não encontrado."));
     entidade.setNome(dto.getNome());
     entidade.setData(dto.getData());
     entidade.setPrioridade(dto.getPrioridade() != null ? dto.getPrioridade() : false);
@@ -41,8 +53,26 @@ public class EventoService {
     return new EventoDTO(repositoryEvento.save(entidade));
   }
 
-  public void deletar(Long id) {
-    repositoryEvento.deleteById(id);
+  @Transactional
+  public EventoDTO atualizarStatusKanban(Long id, Atividade_Status novoStatus, User usuario) {
+    Evento evento = repositoryEvento.findByIdAndUserId(id, usuario.getId_user())
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Evento não encontrado."));
+    Atividade_Status statusAtual = evento.getStatusKanban() == null
+        ? Atividade_Status.A_FAZER
+        : evento.getStatusKanban();
+    if (novoStatus == null || !statusAtual.permiteTransicaoPara(novoStatus)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "O evento só pode ser movido para uma etapa adjacente.");
+    }
+    evento.setStatusKanban(novoStatus);
+    return new EventoDTO(repositoryEvento.save(evento));
+  }
+
+  @Transactional
+  public void deletar(Long id, User usuario) {
+    Evento evento = repositoryEvento.findByIdAndUserId(id, usuario.getId_user())
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Evento não encontrado."));
+    repositoryEvento.delete(evento);
   }
 
   private void copiarCamposDoCronograma(EventoDTO dto, Evento entidade) {

@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Modal, TextInput } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { buscarKanban, adicionarEvento, moverItem, removerItem } from '../api/kanbanApi'
-import { listarEventosCronograma, removerEvento } from '../api/eventsApi'
+import { buscarKanban, adicionarEvento, moverItem, removerItem, statusDaCategoria } from '../api/kanbanApi'
+import { listarEventosCronograma, moverEventoKanban, removerEvento } from '../api/eventsApi'
 import { listarMaterias } from '../api/materiasApi'
 import Header from '../components/Header'
 import DatePickerField from '../components/DatePickerField'
@@ -46,18 +46,18 @@ export default function KanbanScreen({ navigation }) {
   const [board, setBoard] = useState(null)
   const [eventosCronograma, setEventosCronograma] = useState([])
   const [materias, setMaterias] = useState([])
-  const [aberta, setAberta] = useState({ todo: true })
-  const [mostrarTodas, setMostrarTodas] = useState({})
+  const [aberta, setAberta] = useState({ todo: true, doing: true, done: true })
   const [modalVisivel, setModalVisivel] = useState(false)
   const [nome, setNome] = useState('')
   const [tipo, setTipo] = useState('Atividade')
   const [data, setData] = useState(() => dataLocalISO(new Date()))
   const [materiaId, setMateriaId] = useState('')
   const [duracaoMinutos, setDuracaoMinutos] = useState('')
+  const [itensMovendo, setItensMovendo] = useState([])
 
   useFocusEffect(useCallback(() => {
     let ativo = true
-    Promise.all([buscarKanban(), listarMaterias().catch(() => []), listarEventosCronograma().catch(() => [])])
+    Promise.all([buscarKanban(), listarMaterias(), listarEventosCronograma()])
       .then(([kanban, listaMaterias, listaEventosCronograma]) => {
         if (!ativo) return
         setBoard(kanban)
@@ -111,27 +111,61 @@ export default function KanbanScreen({ navigation }) {
     setModalVisivel(true)
   }
 
-  function handleMover(item, categoriaId) {
-    if (item.id == null) {
+  async function handleMover(item, categoriaId) {
+    const eventoCronograma = item.origem === 'cronograma'
+    const idPersistido = eventoCronograma ? item.eventoId : item.id
+    if (idPersistido == null) {
       Alert.alert('Não foi possível mover', 'Este item antigo não tem um identificador no servidor.')
       return
     }
-    moverItem(item.id, categoriaId).then(setBoard).catch(() => Alert.alert('Erro', 'Não foi possível alterar o estado.'))
+    const itemId = String(item.id)
+    if (itensMovendo.includes(itemId)) return
+
+    const anterior = board
+    const eventosAnteriores = eventosCronograma
+    setItensMovendo((ids) => [...ids, itemId])
+    if (eventoCronograma) {
+      const statusKanban = statusDaCategoria(categoriaId)
+      setEventosCronograma((atuais) => atuais.map((evento) => (
+        String(evento.id) === String(idPersistido) ? { ...evento, statusKanban } : evento
+      )))
+    } else {
+      setBoard((atual) => {
+        const destino = atual.categorias.find((categoria) => categoria.id === categoriaId)
+        if (!destino) return atual
+        return {
+          ...atual,
+          categorias: atual.categorias.map((categoria) => ({
+            ...categoria,
+            itens: categoria.itens.filter((candidato) => String(candidato.id) !== itemId),
+          })).map((categoria) => categoria.id === categoriaId
+            ? { ...categoria, itens: [...categoria.itens, item] }
+            : categoria),
+        }
+      })
+    }
+    try {
+      if (eventoCronograma) {
+        const eventoAtualizado = await moverEventoKanban(idPersistido, categoriaId)
+        setEventosCronograma((atuais) => atuais.map((evento) => (
+          String(evento.id) === String(idPersistido) ? eventoAtualizado : evento
+        )))
+      } else {
+        setBoard(await moverItem(idPersistido, categoriaId))
+      }
+    } catch {
+      if (eventoCronograma) setEventosCronograma(eventosAnteriores)
+      else setBoard(anterior)
+      Alert.alert('Erro', 'Não foi possível alterar o estado.')
+    } finally {
+      setItensMovendo((ids) => ids.filter((id) => id !== itemId))
+    }
   }
 
-  function abrirAcoes(item, categoria) {
+  function moverEntreEtapas(item, categoria, direcao) {
     const indiceAtual = board.categorias.findIndex((itemCategoria) => itemCategoria.id === categoria.id)
-    const anterior = board.categorias[indiceAtual - 1]
-    const proxima = board.categorias[indiceAtual + 1]
-    const acoes = []
-    if (item.origem !== 'cronograma' && anterior) {
-      acoes.push({ text: `Mover para ${anterior.nome}`, onPress: () => handleMover(item, anterior.id) })
-    }
-    if (item.origem !== 'cronograma' && proxima) {
-      acoes.push({ text: `Mover para ${proxima.nome}`, onPress: () => handleMover(item, proxima.id) })
-    }
-    acoes.push({ text: 'Cancelar', style: 'cancel' })
-    Alert.alert('Ações da tarefa', item.titulo || 'Escolha uma ação', acoes)
+    const destino = board.categorias[indiceAtual + direcao]
+    if (destino) handleMover(item, destino.id)
   }
 
   function alternarConclusao(item, categoria) {
@@ -141,9 +175,7 @@ export default function KanbanScreen({ navigation }) {
     }
     const indiceAtual = board.categorias.findIndex((itemCategoria) => itemCategoria.id === categoria.id)
     const concluida = /conclu|done|feita/i.test(categoria.nome)
-    const destino = concluida
-      ? board.categorias.find((itemCategoria) => /a fazer|to do/i.test(itemCategoria.nome))
-      : board.categorias.find((itemCategoria) => /conclu|done|feita/i.test(itemCategoria.nome))
+    const destino = board.categorias[indiceAtual + (concluida ? -1 : 1)]
     if (!destino || indiceAtual < 0) return
     handleMover(item, destino.id)
   }
@@ -190,11 +222,27 @@ export default function KanbanScreen({ navigation }) {
     )
   }
 
-  const categoriaEventos = board.categorias.find((categoria) => /a fazer|to do/i.test(categoria.nome)) ?? board.categorias[0]
-  const totalItens = board.categorias.reduce((total, categoria) => total + categoria.itens.length, 0)
+  const eventosPorCategoria = board.categorias.reduce((porCategoria, categoria) => {
+    const status = statusDaCategoria(categoria.id)
+    porCategoria[categoria.id] = eventosCronograma
+      .filter((evento) => (evento.statusKanban ?? 'A_FAZER') === status)
+      .map((evento) => ({
+        ...evento,
+        id: `cronograma:${evento.id}`,
+        eventoId: evento.id,
+        origem: 'cronograma',
+        tipo: evento.tipo ?? evento.categoria ?? 'Cronograma',
+        duracaoMinutos: evento.duracaoMinutos,
+      }))
+    return porCategoria
+  }, {})
+  const totalItens = board.categorias.reduce(
+    (total, categoria) => total + categoria.itens.length + eventosPorCategoria[categoria.id].length,
+    0,
+  )
   const totaisResumo = board.categorias.map((categoria) => ({
     nome: categoria.nome,
-    total: categoria.itens.length,
+    total: categoria.itens.length + eventosPorCategoria[categoria.id].length,
     cor: corDaCategoria(categoria.nome),
   }))
 
@@ -247,20 +295,9 @@ export default function KanbanScreen({ navigation }) {
 
         {board.categorias.map((cat) => {
           const corCategoria = corDaCategoria(cat.nome)
-          const itensCronograma = cat.id === categoriaEventos?.id
-            ? eventosCronograma.map((evento) => ({
-              ...evento,
-              id: `cronograma:${evento.id}`,
-              eventoId: evento.id,
-              origem: 'cronograma',
-              tipo: evento.tipo ?? evento.categoria ?? 'Cronograma',
-              duracaoMinutos: evento.duracaoMinutos,
-            }))
-            : []
+          const itensCronograma = eventosPorCategoria[cat.id] ?? []
           const itens = [...cat.itens, ...itensCronograma]
           const expandida = Boolean(aberta[cat.id])
-          const limiteItens = mostrarTodas[cat.id] ? itens.length : 3
-          const itensVisiveis = itens.slice(0, limiteItens)
           const percentual = totalItens ? `${(itens.length / totalItens) * 100}%` : '0%'
           return (
             <View style={styles.col} key={cat.id}>
@@ -289,7 +326,7 @@ export default function KanbanScreen({ navigation }) {
                   {itens.length === 0 && (
                     <Text style={styles.emptyColumn}>Nenhuma tarefa nesta etapa.</Text>
                   )}
-                  {itensVisiveis.map((item, indice) => {
+                  {itens.map((item, indice) => {
                   const titulo = typeof item === 'string' ? item : item.titulo ?? item.texto
                   const itemAtual = typeof item === 'string' ? { titulo } : item
                   const meta = [
@@ -299,6 +336,8 @@ export default function KanbanScreen({ navigation }) {
                     itemAtual.duracaoMinutos ? `${itemAtual.duracaoMinutos} min` : null,
                   ].filter(Boolean).join(' · ')
                   const concluido = /conclu|done|feita/i.test(cat.nome)
+                  const indiceCategoria = board.categorias.findIndex((categoria) => categoria.id === cat.id)
+                  const destinoDoCheck = board.categorias[indiceCategoria + (concluido ? -1 : 1)]
                   const identificador = item.id ?? `${cat.id}-${indice}`
                   return (
                     <View key={identificador} style={styles.itemRow}>
@@ -306,9 +345,11 @@ export default function KanbanScreen({ navigation }) {
                         style={[styles.taskCheck, concluido && { borderColor: corCategoria, backgroundColor: corCategoria }]}
                         onPress={() => alternarConclusao(itemAtual, cat)}
                         disabled={itemAtual.origem === 'cronograma'}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: concluido, disabled: itemAtual.origem === 'cronograma' }}
-                        accessibilityLabel={itemAtual.origem === 'cronograma' ? 'Evento do Cronograma' : `Concluir ${titulo}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: itemAtual.origem === 'cronograma' }}
+                        accessibilityLabel={itemAtual.origem === 'cronograma'
+                          ? 'Evento do Cronograma'
+                          : `${concluido ? 'Reabrir' : 'Avançar'} ${titulo} para ${destinoDoCheck?.nome ?? 'a próxima etapa'}`}
                       >
                         {concluido && <Ionicons name="checkmark" size={12} color={colors.white} />}
                       </TouchableOpacity>
@@ -316,15 +357,31 @@ export default function KanbanScreen({ navigation }) {
                         <Text style={styles.item}>{titulo}</Text>
                         {!!meta && <Text style={styles.itemMeta}>{meta}</Text>}
                       </View>
-                      {itemAtual.origem !== 'cronograma' && (
-                        <TouchableOpacity
-                          style={styles.deleteButton}
-                          onPress={() => abrirAcoes(itemAtual, cat)}
-                          accessibilityRole="button"
-                          accessibilityLabel="Mover tarefa"
-                        >
-                          <Ionicons name="ellipsis-vertical" size={14} color={colors.muted} />
-                        </TouchableOpacity>
+                      {itemAtual.id != null && (
+                        <View style={styles.moveControls}>
+                          {indiceCategoria > 0 && (
+                            <TouchableOpacity
+                              style={styles.moveButton}
+                              onPress={() => moverEntreEtapas(itemAtual, cat, -1)}
+                              disabled={itensMovendo.includes(String(itemAtual.id))}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Mover ${titulo} para a etapa anterior`}
+                            >
+                              <Ionicons name="arrow-back" size={13} color={colors.dark} />
+                            </TouchableOpacity>
+                          )}
+                          {indiceCategoria < board.categorias.length - 1 && (
+                            <TouchableOpacity
+                              style={styles.moveButton}
+                              onPress={() => moverEntreEtapas(itemAtual, cat, 1)}
+                              disabled={itensMovendo.includes(String(itemAtual.id))}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Mover ${titulo} para a próxima etapa`}
+                            >
+                              <Ionicons name="arrow-forward" size={13} color={colors.dark} />
+                            </TouchableOpacity>
+                          )}
+                        </View>
                       )}
                       <TouchableOpacity
                         style={styles.deleteButton}
@@ -337,15 +394,6 @@ export default function KanbanScreen({ navigation }) {
                     </View>
                   )
                   })}
-                  {itens.length > 3 && (
-                    <TouchableOpacity
-                      style={styles.showAllButton}
-                      onPress={() => setMostrarTodas((estado) => ({ ...estado, [cat.id]: !estado[cat.id] }))}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.showAllText}>{mostrarTodas[cat.id] ? 'Ver menos' : `Ver todas as ${itens.length} tarefas`}</Text>
-                    </TouchableOpacity>
-                  )}
                 </View>
               )}
             </View>
@@ -421,6 +469,8 @@ const styles = StyleSheet.create({
   itemContent: { flex: 1 },
   item: { color: colors.text, fontSize: 9, fontWeight: '600' },
   itemMeta: { color: colors.muted, fontSize: 7, marginTop: 2 },
+  moveControls: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  moveButton: { width: 23, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#E4EED9' },
   deleteButton: { width: 22, height: 24, alignItems: 'center', justifyContent: 'center' },
   showAllButton: { alignSelf: 'center', paddingHorizontal: 10, paddingVertical: 3 },
   showAllText: { color: colors.dark, fontSize: 8, fontWeight: '700' },

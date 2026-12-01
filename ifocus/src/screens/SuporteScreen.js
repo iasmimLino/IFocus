@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   heroCopy: { flex: 1 },
   heroTitle: { color: colors.dark, fontSize: 11, fontWeight: '700' },
   heroSubtitle: { color: '#596653', fontSize: 8, lineHeight: 12, marginTop: 3 },
-  mascot: { width: 68, height: 68 },
+  mascot: { width: 68, height: 68, transform: [{ scale: 0.96 }] },
   searchBox: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9, marginBottom: 13, borderRadius: 10, backgroundColor: colors.bg, borderWidth: 1, borderColor: '#DFE9D7' },
   searchInput: { flex: 1, minHeight: 32, paddingVertical: 4, color: colors.text, fontSize: 9 },
   sectionTitle: { color: '#66715F', fontSize: 8, fontWeight: '700', letterSpacing: 0.6, marginBottom: 5, marginLeft: 2 },

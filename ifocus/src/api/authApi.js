@@ -1,107 +1,136 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as SecureStore from 'expo-secure-store'
 import api from './client'
-import { USE_MOCK } from './config'
-import { loadDb, saveDb, delay } from './mock'
+
+const TOKEN_KEY = 'token'
+const LEGACY_KEYS = ['token', 'authRole']
 
 function mensagemErroApi(error, fallback) {
   const mensagemServidor = error.response?.data?.detail || error.response?.data?.message
   if (mensagemServidor) return mensagemServidor
+  if (error.response?.status === 503) {
+    return 'O serviço de envio de e-mail está indisponível. A recuperação não foi enviada; configure o serviço e tente novamente.'
+  }
+  if (error.response) return fallback
   if (error.request) {
     return 'Não foi possível conectar ao servidor. Verifique se o backend está ativo e se o endereço da API está correto.'
   }
   return error.message || fallback
 }
 
-/**
- * Spring: AuthController
- *   POST /api/auth/login    -> { token, user }
- *   POST /api/auth/register -> { token, user }
- */
-export async function login(emailOuCpf, senha) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    const identificador = emailOuCpf.trim().toLocaleLowerCase('pt-BR')
-
-    const usuario = db.users.find((conta) =>
-      conta.email?.toLocaleLowerCase('pt-BR') === identificador || conta.cpf === emailOuCpf.trim()
-    )
-
-    if (!usuario || usuario.senha !== senha) {
-      throw new Error('E-mail/CPF ou senha incorretos.')
-    }
-
-    db.user = usuario
-    await saveDb(db)
-    await AsyncStorage.setItem('token', 'demo-token')
-    await AsyncStorage.setItem('authRole', 'STUDENT')
-    return { token: 'demo-token', user: usuario }
+async function salvarSessao(data) {
+  if (!data?.token) {
+    throw new Error('O servidor não retornou uma sessão válida.')
   }
+  await SecureStore.setItemAsync(TOKEN_KEY, data.token)
+  return data
+}
+
+async function migrarTokenLegado() {
+  const tokenProtegido = await SecureStore.getItemAsync(TOKEN_KEY)
+  const tokenAntigo = await AsyncStorage.getItem(TOKEN_KEY)
+
+  if (!tokenProtegido && tokenAntigo && tokenAntigo !== 'demo-token') {
+    await SecureStore.setItemAsync(TOKEN_KEY, tokenAntigo)
+  }
+  await AsyncStorage.multiRemove(LEGACY_KEYS)
+}
+
+export async function restaurarSessao() {
+  await migrarTokenLegado()
+  const token = await SecureStore.getItemAsync(TOKEN_KEY)
+  if (!token) return null
 
   try {
-    const { data } = await api.post('/auth/login', { emailOuCpf: emailOuCpf.trim(), senha })
-    await AsyncStorage.setItem('token', data.token)
-    await AsyncStorage.setItem('authRole', 'STUDENT')
-    return data
+    await api.get('/auth/me')
+    return { authenticated: true }
+  } catch (error) {
+    if (error.response?.status === 401) return null
+    throw new Error(mensagemErroApi(error, 'Não foi possível validar a sessão.'))
+  }
+}
+
+export async function login(emailOuCpf, senha) {
+  try {
+    const { data } = await api.post('/auth/login', {
+      emailOuCpf: emailOuCpf.trim(),
+      senha,
+    })
+    return await salvarSessao(data)
   } catch (error) {
     throw new Error(mensagemErroApi(error, 'E-mail/CPF ou senha incorretos.'))
   }
 }
 
-export async function loginAdmin(login, senha) {
-  if (USE_MOCK) {
-    throw new Error('O login de administrador requer conexão com o servidor.')
-  }
-
+export async function loginAdmin(loginUsuario, senha) {
   try {
-    const { data } = await api.post('/user_admin/login', { login: login.trim(), senha })
-    await AsyncStorage.setItem('token', data.token)
-    await AsyncStorage.setItem('authRole', 'ADMIN')
-    return data
+    const { data } = await api.post('/user_admin/login', {
+      login: loginUsuario.trim(),
+      senha,
+    })
+    return await salvarSessao(data)
   } catch (error) {
     throw new Error(mensagemErroApi(error, 'Login ou senha de administrador incorretos.'))
   }
 }
 
-/**
- * Cria uma conta e já efetua o login com ela.
- *
- * No Spring: POST /api/auth/register recebe os mesmos campos e deve
- * validar e-mail duplicado antes de salvar.
- */
 export async function register({ nomeCompleto, email, senha, cpf = '', pais = 'Brasil', cidade = '' }) {
-  if (USE_MOCK) {
-    await delay()
-    const db = await loadDb()
-    const emailNormalizado = email.trim().toLocaleLowerCase('pt-BR')
-    if (db.users.some((conta) => conta.email?.toLocaleLowerCase('pt-BR') === emailNormalizado)) {
-      throw new Error('Este e-mail já está cadastrado.')
-    }
-    const usuario = { nomeCompleto: nomeCompleto.trim(), email: emailNormalizado, senha, cpf, pais, cidade }
-    db.users.push(usuario)
-    db.user = usuario
-    await saveDb(db)
-    await AsyncStorage.setItem('token', 'demo-token')
-    await AsyncStorage.setItem('authRole', 'STUDENT')
-    return { token: 'demo-token', user: usuario }
-  }
-
   try {
-    const { data } = await api.post('/auth/register', { nomeCompleto, email, senha, cpf, pais, cidade })
-    await AsyncStorage.setItem('token', data.token)
-    await AsyncStorage.setItem('authRole', 'STUDENT')
-    return data
+    const { data } = await api.post('/auth/register', {
+      nomeCompleto: nomeCompleto.trim(),
+      email: email.trim().toLowerCase(),
+      senha,
+      cpf,
+      pais,
+      cidade,
+    })
+    return await salvarSessao(data)
   } catch (error) {
     const codigo = error.response?.data?.code || error.response?.data?.error
     const mensagemServidor = error.response?.data?.detail || error.response?.data?.message || ''
-    if (error.response?.status === 409 || codigo === 'EMAIL_ALREADY_EXISTS' || /e-?mail.*(cadastrad|exist)|already exists|duplicate/i.test(mensagemServidor)) {
+    if (error.response?.status === 409 || codigo === 'EMAIL_ALREADY_EXISTS'
+        || /e-?mail.*(cadastrad|exist)|already exists|duplicate/i.test(mensagemServidor)) {
       throw new Error('Este e-mail já está cadastrado.')
     }
     throw new Error(mensagemErroApi(error, 'Não foi possível criar a conta.'))
   }
 }
 
+export async function solicitarRecuperacaoSenha(email) {
+  try {
+    await api.post('/auth/password-reset/request', { email: email.trim().toLowerCase() })
+  } catch (error) {
+    throw new Error(mensagemErroApi(error, 'Não foi possível solicitar a recuperação de senha.'))
+  }
+}
+
+export async function redefinirSenha(token, senha) {
+  try {
+    await api.post('/auth/password-reset/confirm', { token: token.trim(), senha })
+  } catch (error) {
+    throw new Error(mensagemErroApi(error, 'Código inválido ou expirado, ou senha fora dos requisitos.'))
+  }
+}
+
+export async function alterarSenha(senhaAtual, novaSenha) {
+  try {
+    await api.post('/auth/password/change', { senhaAtual, novaSenha })
+  } catch (error) {
+    throw new Error(mensagemErroApi(error, 'Não foi possível alterar a senha. Confira a senha atual e tente novamente.'))
+  }
+}
+
 export async function logout() {
-  await AsyncStorage.removeItem('token')
-  await AsyncStorage.removeItem('authRole')
+  try {
+    if (await SecureStore.getItemAsync(TOKEN_KEY)) {
+      await api.post('/auth/logout')
+    }
+  } catch (error) {
+    if (error.response?.status !== 401) {
+      throw new Error(mensagemErroApi(error, 'A sessão foi encerrada neste dispositivo, mas não foi possível invalidá-la no servidor.'))
+    }
+  } finally {
+    await SecureStore.deleteItemAsync(TOKEN_KEY)
+    await AsyncStorage.multiRemove(LEGACY_KEYS)
+  }
 }

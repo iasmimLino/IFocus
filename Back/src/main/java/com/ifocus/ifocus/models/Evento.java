@@ -6,6 +6,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -53,6 +55,10 @@ public class Evento implements Serializable{ // serializa a classe oara import r
   private String inicio;
 
   private String fim;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "status_kanban")
+  private Atividade_Status statusKanban = Atividade_Status.A_FAZER;
 
   @ManyToOne
   @JoinColumn(name = "id_turma")

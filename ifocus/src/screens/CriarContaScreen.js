@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { register } from '../api/authApi'
+import { useAuth } from '../auth/AuthContext'
 import Brand from '../../assets/Brand.svg'
 
 const mascote = require('../../assets/Foca Acenando.png')
@@ -29,6 +30,7 @@ export default function CriarContaScreen({ navigation }) {
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false)
   const insets = useSafeAreaInsets()
+  const { setUsuario } = useAuth()
   const { height } = useWindowDimensions()
   const alturaHero = Math.min(236, Math.max(190, height * 0.30))
 
@@ -42,8 +44,13 @@ export default function CriarContaScreen({ navigation }) {
   async function realizarCadastro() {
     setErro('')
 
-    if (!nome || !email || !senha || !confirmarSenha) {
+    if (!nome.trim() || !email.trim() || !senha || !confirmarSenha) {
       setErro('Por favor, preencha todos os campos.')
+      return
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErro('Informe um e-mail válido.')
       return
     }
 
@@ -59,8 +66,8 @@ export default function CriarContaScreen({ navigation }) {
 
     setCarregando(true)
     try {
-      await register({ nomeCompleto: nome, email, senha })
-      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
+      const sessao = await register({ nomeCompleto: nome, email, senha })
+      setUsuario(sessao.user || { authenticated: true })
     } catch (e) {
       setErro(e.message || 'Não foi possível criar a conta. Tente novamente.')
     } finally {

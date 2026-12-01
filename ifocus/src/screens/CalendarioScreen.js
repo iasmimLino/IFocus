@@ -30,6 +30,9 @@ export default function CalendarioScreen({ navigation }) {
   const [diasComEvento, setDiasComEvento] = useState([])
   const [eventosDoDia, setEventosDoDia] = useState([])
   const [nomeTurma, setNomeTurma] = useState('')
+  const [erroDias, setErroDias] = useState('')
+  const [erroEventos, setErroEventos] = useState('')
+  const [erroTurma, setErroTurma] = useState('')
   const ano = diaSelecionado.getFullYear()
   const mes = diaSelecionado.getMonth()
   const prefixoMes = `${ano}-${String(mes + 1).padStart(2, '0')}`
@@ -46,8 +49,9 @@ export default function CalendarioScreen({ navigation }) {
         ? await listarDiasComEventos(prefixoMes)
         : await listarDiasComEventosTurma(prefixoMes)
       setDiasComEvento(dias)
+      setErroDias('')
     } catch {
-      setDiasComEvento([])
+      setErroDias('Não foi possível carregar os dias com eventos. Verifique a conexão.')
     }
   }, [visao, prefixoMes])
 
@@ -57,14 +61,19 @@ export default function CalendarioScreen({ navigation }) {
         ? await listarEventos(dataSelecionadaISO)
         : await listarEventosTurma(dataSelecionadaISO)
       setEventosDoDia(eventos)
+      setErroEventos('')
     } catch {
-      setEventosDoDia([])
+      setErroEventos('Não foi possível carregar os eventos deste dia. Verifique a conexão.')
     }
   }, [visao, dataSelecionadaISO])
 
   useEffect(() => { carregarDiasDoMes() }, [carregarDiasDoMes])
   useEffect(() => { carregarEventosDoDia() }, [carregarEventosDoDia])
-  useEffect(() => { buscarTurma().then((t) => setNomeTurma(t?.nome || '')).catch(() => setNomeTurma('')) }, [])
+  useEffect(() => {
+    buscarTurma()
+      .then((turma) => setNomeTurma(turma?.nome || ''))
+      .catch(() => setErroTurma('Não foi possível carregar os dados da turma.'))
+  }, [])
 
   function mudarMes(direcao) {
     setDiaSelecionado((data) => new Date(data.getFullYear(), data.getMonth() + direcao, 1))
@@ -101,6 +110,8 @@ export default function CalendarioScreen({ navigation }) {
           </TouchableOpacity>
         </View>
         {visao === 'turma' && !!nomeTurma && <Text style={styles.turmaLabel}>{nomeTurma}</Text>}
+        {!!erroTurma && visao === 'turma' && <Text style={styles.errorText}>{erroTurma}</Text>}
+        {!!erroDias && <Text style={styles.errorText}>{erroDias}</Text>}
 
         <View style={styles.table}>
           <View style={styles.row}>
@@ -140,7 +151,8 @@ export default function CalendarioScreen({ navigation }) {
           <Text style={styles.dayPanelTitle}>
             {diaSelecionado.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })} · {visao === 'estudante' ? 'seus eventos' : 'eventos da turma'}
           </Text>
-          {eventosDoDia.length === 0 && <Text style={styles.muted}>Nenhum evento neste dia.</Text>}
+          {!!erroEventos && <Text style={styles.errorText}>{erroEventos}</Text>}
+          {!erroEventos && eventosDoDia.length === 0 && <Text style={styles.muted}>Nenhum evento neste dia.</Text>}
           {eventosDoDia.map((ev) => (
             <View key={ev.id} style={styles.eventRow}>
               <Text style={styles.eventTitle}>{ev.titulo}</Text>
@@ -178,6 +190,7 @@ const styles = StyleSheet.create({
   dayPanel: { backgroundColor: colors.light, borderRadius: 14, padding: 14, marginTop: 10 },
   dayPanelTitle: { fontWeight: '700', marginBottom: 8, color: colors.text },
   muted: { color: colors.muted, fontSize: 13 },
+  errorText: { color: '#A33B35', fontSize: 11, textAlign: 'center', marginVertical: 5 },
   eventRow: { borderLeftWidth: 3, borderLeftColor: colors.dark2, paddingVertical: 6, paddingLeft: 10, marginBottom: 6 },
   eventTitle: { fontWeight: '700', color: colors.text },
   eventTime: { fontSize: 12, marginTop: 2, color: colors.text },

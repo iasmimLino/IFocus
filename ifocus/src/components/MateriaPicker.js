@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { criarMateria } from '../api/materiasApi'
 import { colors } from '../theme/colors'
@@ -10,7 +10,9 @@ export default function MateriaPicker({ materias = [], onMateriasChange, selecte
   const [nome, setNome] = useState('')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const selecionada = materias.find((materia) => String(materia.id ?? materia.materiaId) === String(selectedId))
+  const selecionada = selectedId === '' || selectedId == null
+    ? undefined
+    : materias.find((materia) => String(materia.id ?? materia.materiaId ?? materia.id_materia) === String(selectedId))
 
   async function handleAdicionar() {
     if (!nome.trim()) {
@@ -22,7 +24,8 @@ export default function MateriaPicker({ materias = [], onMateriasChange, selecte
     setErro('')
     try {
       const materia = await criarMateria(nome)
-      const id = String(materia.id ?? materia.materiaId)
+      const id = materia.id ?? materia.materiaId ?? materia.id_materia
+      if (id == null) throw new Error('O servidor não retornou o identificador da matéria.')
       onMateriasChange([...materias, materia])
       onSelect(id)
       setNome('')
@@ -44,26 +47,34 @@ export default function MateriaPicker({ materias = [], onMateriasChange, selecte
           onPress={() => setAberto((valor) => !valor)}
           disabled={disabled}
           accessibilityRole="button"
+          accessibilityState={{ expanded: aberto }}
         >
-          <Text style={[styles.selectText, compact && styles.compactSelectText]} numberOfLines={1}>{selecionada?.nome ?? 'Selecionar'}</Text>
+          <Text style={[styles.selectText, compact && styles.compactSelectText]} numberOfLines={1}>
+            {selectedId === null ? 'Sem matéria' : selecionada?.nome ?? 'Selecionar'}
+          </Text>
           <Ionicons name={aberto ? 'chevron-up' : 'chevron-down'} size={compact ? 12 : 16} color={colors.white} />
         </TouchableOpacity>
       </View>
 
       {aberto && !disabled && (
-        <View style={[styles.options, compact && styles.compactOptions]}>
-          <TouchableOpacity style={styles.option} onPress={() => { onSelect(''); setAberto(false) }}>
+        <ScrollView
+          style={[styles.options, compact && styles.compactOptions]}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+        >
+          <TouchableOpacity style={styles.option} onPress={() => { onSelect(null); setAberto(false) }}>
             <Text style={[styles.optionText, compact && styles.compactOptionText]}>Sem matéria</Text>
           </TouchableOpacity>
           {materias.map((materia) => {
-            const id = String(materia.id ?? materia.materiaId)
+            const id = materia.id ?? materia.materiaId ?? materia.id_materia
+            if (id == null) return null
             return (
-              <TouchableOpacity key={id} style={styles.option} onPress={() => { onSelect(id); setAberto(false) }}>
-                <Text style={[styles.optionText, compact && styles.compactOptionText, String(selectedId) === id && styles.selectedText]}>{materia.nome}</Text>
+              <TouchableOpacity key={String(id)} style={styles.option} onPress={() => { onSelect(id); setAberto(false) }}>
+                <Text style={[styles.optionText, compact && styles.compactOptionText, String(selectedId) === String(id) && styles.selectedText]}>{materia.nome}</Text>
               </TouchableOpacity>
             )
           })}
-        </View>
+        </ScrollView>
       )}
 
       {!disabled && (
@@ -106,7 +117,7 @@ const styles = StyleSheet.create({
   compactSelectButton: { minWidth: 96, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7 },
   selectText: { color: colors.white, fontWeight: '600', flexShrink: 1 },
   compactSelectText: { fontSize: 9 },
-  options: { maxHeight: 144, borderWidth: 1, borderColor: '#d4ddcc', borderRadius: 8, backgroundColor: '#fff', marginBottom: 6 },
+  options: { maxHeight: 144, flexGrow: 0, borderWidth: 1, borderColor: '#d4ddcc', borderRadius: 8, backgroundColor: '#fff', marginBottom: 6 },
   compactOptions: { maxHeight: 100 },
   option: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#d4ddcc' },
   optionText: { color: colors.text, fontSize: 13 },

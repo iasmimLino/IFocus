@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import Header from '../components/Header'
 import { colors } from '../theme/colors'
-import MascoteAcessibilidade from '../../assets/Mascote em cadeira de rodas.svg'
+
+const mascoteAcessibilidade = require('../../assets/Mascote em cadeira de rodas.png')
 
 const STORAGE_KEY = 'ifocus:accessibility-preferences'
 const PADRAO = {
@@ -96,11 +97,10 @@ export default function AcessibilidadeScreen({ navigation }) {
               É assim que os textos vão aparecer no app com as suas preferências.
             </Text>
           </View>
-          <MascoteAcessibilidade
-            width={mascotWidth}
-            height={mascotHeight}
-            preserveAspectRatio="xMidYMid meet"
-            style={styles.previewMascot}
+          <Image
+            source={mascoteAcessibilidade}
+            style={[styles.previewMascot, { width: mascotWidth, height: mascotHeight }]}
+            resizeMode="contain"
             accessible={preferencias.descreverImagens}
             accessibilityLabel={preferencias.descreverImagens ? 'Mascote iFocus utilizando recursos de acessibilidade' : undefined}
           />

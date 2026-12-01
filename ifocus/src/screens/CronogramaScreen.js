@@ -49,6 +49,7 @@ export default function CronogramaScreen({ navigation, route }) {
   const [diasComEventos, setDiasComEventos] = useState([])
   const [erroEventos, setErroEventos] = useState('')
   const [erroCalendario, setErroCalendario] = useState('')
+  const [erroMaterias, setErroMaterias] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [carregandoCalendario, setCarregandoCalendario] = useState(true)
   const [salvando, setSalvando] = useState(false)
@@ -57,7 +58,7 @@ export default function CronogramaScreen({ navigation, route }) {
   const [descricao, setDescricao] = useState('')
   const [tipoEvento, setTipoEvento] = useState('Atividade')
   const [categoriaForm, setCategoriaForm] = useState('Pessoal')
-  const [materiaId, setMateriaId] = useState('')
+  const [materiaId, setMateriaId] = useState(undefined)
   const [dataForm, setDataForm] = useState(dataISO(new Date()))
   const [inicio, setInicio] = useState('')
   const [fim, setFim] = useState('')
@@ -99,8 +100,16 @@ export default function CronogramaScreen({ navigation, route }) {
   useFocusEffect(useCallback(() => {
     let ativo = true
     listarMaterias()
-      .then((lista) => { if (ativo) setMaterias(lista) })
-      .catch(() => { if (ativo) setMaterias([]) })
+      .then((lista) => {
+        if (!ativo) return
+        setMaterias(lista)
+        setErroMaterias('')
+      })
+      .catch((erro) => {
+        if (!ativo) return
+        setMaterias([])
+        setErroMaterias(erro.message || 'Não foi possível carregar as matérias. Tente novamente.')
+      })
     return () => { ativo = false }
   }, []))
 
@@ -109,7 +118,7 @@ export default function CronogramaScreen({ navigation, route }) {
     setDescricao('')
     setTipoEvento('Atividade')
     setCategoriaForm('Pessoal')
-    setMateriaId('')
+    setMateriaId(undefined)
     setDataForm(chaveData)
     setInicio('')
     setFim('')
@@ -514,6 +523,7 @@ export default function CronogramaScreen({ navigation, route }) {
                 onSelect={setMateriaId}
                 compact
               />
+              {erroMaterias ? <Text style={styles.inlineError}>{erroMaterias}</Text> : null}
 
               <Text style={styles.formLabel}>Duração estimada em minutos (opcional)</Text>
               <TextInput

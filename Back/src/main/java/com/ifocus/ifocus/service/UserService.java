@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.time.Instant;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -16,20 +17,26 @@ import com.ifocus.ifocus.DTO.UserAuthResponseDTO;
 import com.ifocus.ifocus.DTO.UserRegistrationRequestDTO;
 import com.ifocus.ifocus.models.User;
 import com.ifocus.ifocus.repository.UserRepository;
+import com.ifocus.ifocus.repository.RevokedTokenRepository;
+import com.ifocus.ifocus.models.RevokedToken;
+import io.jsonwebtoken.Claims;
 
 @Service
 public class UserService {
     private final UserRepository repositoryUser;
     private final PasswordEncoder passwordEncoder;
     private final AdminTokenService tokenService;
+    private final RevokedTokenRepository revokedTokenRepository;
 
     public UserService(
             UserRepository repositoryUser,
             PasswordEncoder passwordEncoder,
-            AdminTokenService tokenService) {
+            AdminTokenService tokenService,
+            RevokedTokenRepository revokedTokenRepository) {
         this.repositoryUser = repositoryUser;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.revokedTokenRepository = revokedTokenRepository;
     }
 
     public List<User> Listar() {
@@ -119,6 +126,33 @@ public class UserService {
                 .filter(conta -> passwordEncoder.matches(senha, conta.getSenha()))
                 .orElseThrow(this::credenciaisInvalidas);
         return new UserDTO(usuario);
+    }
+
+    public void alterarSenha(User user, String senhaAtual, String novaSenha) {
+        if (!passwordEncoder.matches(senhaAtual, user.getSenha())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha atual está incorreta.");
+        }
+        validarSenha(novaSenha);
+        user.setSenha(passwordEncoder.encode(novaSenha));
+        repositoryUser.saveAndFlush(user);
+    }
+
+    public void revokeToken(String token) {
+        Claims claims;
+        try {
+            claims = tokenService.parse(token);
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida.");
+        }
+
+        String tokenId = claims.getId();
+        if (tokenId == null || tokenId.isBlank() || claims.getExpiration() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida.");
+        }
+
+        Instant now = Instant.now();
+        revokedTokenRepository.deleteByExpiresAtBefore(now);
+        revokedTokenRepository.save(new RevokedToken(tokenId, claims.getExpiration().toInstant()));
     }
 
     private UserAuthResponseDTO respostaAutenticada(User user) {

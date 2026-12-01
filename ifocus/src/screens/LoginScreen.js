@@ -15,32 +15,45 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { login, loginAdmin } from '../api/authApi'
+import { useAuth } from '../auth/AuthContext'
 import Brand from '../../assets/Brand.svg'
 
 const mascote = require('../../assets/Foca Acenando.png')
 
-export default function LoginScreen({ navigation }) {
+export default function LoginScreen({ navigation, route }) {
   const [emailOuCpf, setEmailOuCpf] = useState('')
   const [senha, setSenha] = useState('')
   const [perfil, setPerfil] = useState('aluno')
   const [lembrar, setLembrar] = useState(false)
   const [carregando, setCarregando] = useState(false)
-  const [erro, setErro] = useState('')
+  const [erro, setErro] = useState(route.params?.erroInicial || '')
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const insets = useSafeAreaInsets()
+  const { setUsuario } = useAuth()
   const { height } = useWindowDimensions()
   const alturaHero = Math.min(370, Math.max(310, height * 0.42))
 
   async function handleEntrar() {
     setErro('')
+    if (!emailOuCpf.trim() || !senha) {
+      setErro('Informe seu e-mail/CPF e sua senha.')
+      return
+    }
+    if (perfil === 'aluno' && emailOuCpf.includes('@')
+        && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailOuCpf.trim())) {
+      setErro('Informe um e-mail válido.')
+      return
+    }
+
     setCarregando(true)
     try {
+      let sessao
       if (perfil === 'admin') {
-        await loginAdmin(emailOuCpf, senha)
+        sessao = await loginAdmin(emailOuCpf, senha)
       } else {
-        await login(emailOuCpf, senha)
+        sessao = await login(emailOuCpf, senha)
       }
-      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
+      setUsuario(sessao.user || { authenticated: true })
     } catch (e) {
       setErro(e.message || 'Não foi possível entrar. Confira seus dados.')
     } finally {

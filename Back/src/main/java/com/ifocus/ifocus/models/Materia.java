@@ -23,4 +23,8 @@ public class Materia implements Serializable {
 
     @Column(nullable = false)
     private String nome;
+
+    @ManyToOne
+    @JoinColumn(name = "id_user")
+    private User usuario;
 }

@@ -22,6 +22,14 @@ public class AuthenticatedUserService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida.");
         }
 
+        // Token de ADMIN tem como subject o id do administrador, que nao e um id de aluno.
+        // Sem esta checagem, um admin leria os dados do aluno com o mesmo numero de id.
+        boolean aluno = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_STUDENT".equals(authority.getAuthority()));
+        if (!aluno) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este recurso é exclusivo de contas de aluno.");
+        }
+
         long userId;
         try {
             userId = Long.parseLong(authentication.getName());

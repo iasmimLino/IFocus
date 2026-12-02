@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/user_admin/login", "/api/user_admin/login").permitAll()
                 .requestMatchers("/user_admin/**", "/api/user_admin/**").hasRole("ADMIN")
+                // Lista de feedbacks contem dados de todos os usuarios: somente administradores.
+                .requestMatchers("/feedbacks/listar").hasRole("ADMIN")
                 .requestMatchers(
                     "/usuario/**",
                     "/disciplina/**",

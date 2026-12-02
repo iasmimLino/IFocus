@@ -3,6 +3,9 @@
     "name": "ifocus",
     "slug": "ifocus",
     "version": "1.0.0",
+    "extra": {
+      "EXPO_PUBLIC_API_URL": "https://ifocus-api-2026.fly.dev/api"
+},
     "platforms": [
       "android",
       "ios"
@@ -23,7 +26,8 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.danyelerreis.ifocus"
     },
     "plugins": [
       "expo-secure-store",
@@ -37,6 +41,11 @@
         }
       ],
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f12fa302-87d6-4a74-8174-0dafb074b1a1"
+      }
+    }
   }
 }
